@@ -29,6 +29,9 @@ struct App {
 
 pub struct Kept {
     app: Arc<Mutex<App>>,
+    /// Set on the phone. Loopback is shared by every app, so the page
+    /// has to prove it belongs to this launch.
+    token: Option<String>,
 }
 
 pub struct Running {
@@ -57,6 +60,10 @@ impl Drop for Running {
 
 impl Kept {
     pub fn new(root: PathBuf, trash_dir: PathBuf) -> Self {
+        Self::with_gate(root, trash_dir, None)
+    }
+
+    pub fn with_gate(root: PathBuf, trash_dir: PathBuf, token: Option<String>) -> Self {
         let root = root.canonicalize().unwrap_or(root);
         let kept = Self {
             app: Arc::new(Mutex::new(App {
@@ -69,6 +76,7 @@ impl Kept {
                 disk_total: None,
                 disk_avail: None,
             })),
+            token: token.filter(|value| !value.is_empty()),
         };
         kept.spawn_scan();
         kept
@@ -147,19 +155,113 @@ fn handle(kept: &Kept, mut request: Request) {
     let method = request.method().as_str().to_string();
     let url = request.url().to_string();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
-    let outcome = dispatch(kept, &method, path, query, &mut request);
+    let path = path.to_string();
+    let query = query.to_string();
+    let expected = kept.token.as_deref();
+    if !allowed(&request, &query, expected) {
+        if path.starts_with("/api/") {
+            respond(
+                request,
+                403,
+                "application/json; charset=utf-8",
+                br#"{"error":"Open this page from the Kept app."}"#,
+                None,
+            );
+        } else {
+            respond(
+                request,
+                403,
+                "text/html; charset=utf-8",
+                b"<!DOCTYPE html><meta charset=\"utf-8\"><title>Kept</title><p>Open this page from the Kept app.</p>",
+                None,
+            );
+        }
+        return;
+    }
+    // Plant the cookie on the first page load so fonts and fetch() can
+    // follow without putting the token in every address.
+    let cookie = expected
+        .filter(|value| query_param(&query, "token").is_some_and(|got| tokens_match(&got, value)));
+    let outcome = dispatch(kept, &method, &path, &query, &mut request);
     match outcome {
-        Ok(Done::Html) => respond(request, 200, "text/html; charset=utf-8", HTML.as_bytes()),
-        Ok(Done::Font(bytes)) => respond(request, 200, "font/ttf", bytes),
+        Ok(Done::Html) => respond(
+            request,
+            200,
+            "text/html; charset=utf-8",
+            HTML.as_bytes(),
+            cookie,
+        ),
+        Ok(Done::Font(bytes)) => respond(request, 200, "font/ttf", bytes, cookie),
         Ok(Done::Json(code, value)) => {
             let bytes = serde_json::to_vec(&value).unwrap_or_else(|_| b"{}".to_vec());
-            respond(request, code, "application/json; charset=utf-8", &bytes);
+            respond(
+                request,
+                code,
+                "application/json; charset=utf-8",
+                &bytes,
+                cookie,
+            );
         }
         Err(error) => {
             let bytes = serde_json::to_vec(&json!({ "error": error })).unwrap_or_default();
-            respond(request, 400, "application/json; charset=utf-8", &bytes);
+            respond(
+                request,
+                400,
+                "application/json; charset=utf-8",
+                &bytes,
+                cookie,
+            );
         }
     }
+}
+
+fn allowed(request: &Request, query: &str, expected: Option<&str>) -> bool {
+    let Some(expected) = expected else {
+        return true;
+    };
+    if query_param(query, "token").is_some_and(|got| tokens_match(&got, expected)) {
+        return true;
+    }
+    if header_matches(request, "X-Kept-Token", expected) {
+        return true;
+    }
+    cookie_matches(request, expected)
+}
+
+fn header_matches(request: &Request, name: &str, expected: &str) -> bool {
+    request.headers().iter().any(|header| {
+        let field: &str = header.field.as_str().as_ref();
+        let value: &str = header.value.as_str().as_ref();
+        field.eq_ignore_ascii_case(name) && tokens_match(value.trim(), expected)
+    })
+}
+
+fn cookie_matches(request: &Request, expected: &str) -> bool {
+    request.headers().iter().any(|header| {
+        let field: &str = header.field.as_str().as_ref();
+        if !field.eq_ignore_ascii_case("Cookie") {
+            return false;
+        }
+        let value: &str = header.value.as_str().as_ref();
+        value.split(';').any(|part| {
+            let part = part.trim();
+            let (name, value) = part.split_once('=').unwrap_or((part, ""));
+            name == "kept" && tokens_match(value.trim(), expected)
+        })
+    })
+}
+
+fn tokens_match(got: &str, expected: &str) -> bool {
+    let got = got.as_bytes();
+    let expected = expected.as_bytes();
+    if got.len() != expected.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (left, right) in got.iter().zip(expected) {
+        diff |= left ^ right;
+    }
+    diff == 0
 }
 
 enum Done {
@@ -486,11 +588,17 @@ fn percent_decode(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn respond(request: Request, code: u16, content_type: &str, body: &[u8]) {
-    let response = Response::from_data(body.to_vec())
+fn respond(request: Request, code: u16, content_type: &str, body: &[u8], cookie: Option<&str>) {
+    let mut response = Response::from_data(body.to_vec())
         .with_status_code(StatusCode(code))
         .with_header(header("Content-Type", content_type))
         .with_header(header("Cache-Control", "no-store"));
+    if let Some(token) = cookie {
+        response = response.with_header(header(
+            "Set-Cookie",
+            &format!("kept={token}; HttpOnly; SameSite=Strict; Path=/"),
+        ));
+    }
     let _ = request.respond(response);
 }
 
@@ -633,5 +741,69 @@ mod tests {
     fn percent_decoding_round_trip() {
         assert_eq!(percent_decode("a%20b"), "a b");
         assert_eq!(percent_decode("%2F"), "/");
+    }
+
+    #[test]
+    fn phone_token_is_required_on_loopback() {
+        let root = test_dir("gate");
+        let data = test_dir("gate-data");
+        std::fs::write(root.join("note.txt"), b"hi").unwrap();
+        let kept = Kept::with_gate(root.clone(), data.clone(), Some("launch-token".into()));
+        let running = kept.serve_on("127.0.0.1:0").unwrap();
+        let (code, _, _) = exchange(running.port, "GET", "/api/status", None, "");
+        assert_eq!(code, 403);
+        let (code, headers, body) = exchange(running.port, "GET", "/?token=launch-token", None, "");
+        assert_eq!(code, 200, "{body}");
+        assert!(body.contains("Kept"));
+        assert!(headers.to_ascii_lowercase().contains("set-cookie:"));
+        assert!(headers.contains("launch-token"));
+        let (code, _, body) = exchange(
+            running.port,
+            "GET",
+            "/api/status",
+            None,
+            "Cookie: kept=launch-token\r\n",
+        );
+        assert_eq!(code, 200, "{body}");
+        let (code, _, _) = exchange(
+            running.port,
+            "GET",
+            "/api/status",
+            None,
+            "Cookie: kept=other-token\r\n",
+        );
+        assert_eq!(code, 403);
+        drop(running);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    fn exchange(
+        port: u16,
+        method: &str,
+        path: &str,
+        body: Option<&[u8]>,
+        extra: &str,
+    ) -> (u16, String, String) {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        stream
+            .set_write_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let body = body.unwrap_or(b"");
+        let head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\nConnection: close\r\n{extra}\r\n",
+            body.len()
+        );
+        stream.write_all(head.as_bytes()).unwrap();
+        stream.write_all(body).unwrap();
+        let mut buf = Vec::new();
+        let _ = stream.read_to_end(&mut buf);
+        let text = String::from_utf8_lossy(&buf);
+        let (head, rest) = text.split_once("\r\n\r\n").expect("response headers");
+        let status = head.split_whitespace().nth(1).unwrap().parse().unwrap();
+        (status, head.to_string(), rest.to_string())
     }
 }

@@ -43,11 +43,11 @@ fn run(root: PathBuf, data: PathBuf, opts: &Opts) {
         std::process::exit(1);
     }
     let folder = root.canonicalize().unwrap_or(root);
-    let kept = Kept::new(folder.clone(), data.clone());
+    let kept = open_kept(folder.clone(), data.clone());
     let running = match kept.serve_on(&format!("127.0.0.1:{}", opts.port)) {
         Ok(running) => running,
         Err(_error) if !opts.port_set => {
-            match Kept::new(folder.clone(), data).serve_on("127.0.0.1:0") {
+            match open_kept(folder.clone(), data).serve_on("127.0.0.1:0") {
                 Ok(running) => running,
                 Err(error) => {
                     eprintln!("Couldn't listen on a local port: {error}");
@@ -67,6 +67,13 @@ fn run(root: PathBuf, data: PathBuf, opts: &Opts) {
         open_browser(&url);
     }
     running.block();
+}
+
+fn open_kept(folder: PathBuf, data: PathBuf) -> Kept {
+    let token = env::var("KEPT_TOKEN")
+        .ok()
+        .filter(|value| !value.is_empty());
+    Kept::with_gate(folder, data, token)
 }
 
 fn parse(args: impl Iterator<Item = String>) -> Result<Opts, String> {
@@ -118,7 +125,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Opts, String> {
 fn print_help() {
     println!(
         "\
-Kept — rank the files that are heavy, old, or both, then put back anything you still want.
+Kept {version} — rank the files that are heavy, old, or both, then put back anything you still want.
 
 Usage
   kept [--port 4731] [--no-open] [FOLDER]
@@ -134,7 +141,8 @@ Cleanup rules
   Stale            unchanged for 180 days, and at least 1 MB
   Heavy and stale  20 MB or more, and unchanged for 90 days
 
-Kept says \"last changed\". It cannot see when another app opened a file."
+Kept says \"last changed\". It cannot see when another app opened a file.",
+        version = env!("CARGO_PKG_VERSION"),
     );
 }
 

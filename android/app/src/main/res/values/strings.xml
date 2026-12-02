@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kept</string>
+    <string name="gate_title">Kept</string>
+    <string name="gate_body">Kept ranks files by size and the last time they were changed. It does not know when another app opened a file.\n\nShared storage — Downloads, photos, and the other files on this phone — needs access. Other apps\' private folders stay out of reach.\n\nNothing is deleted until you move it to Trash. Until you allow access, you can open a sample folder.</string>
+    <string name="allow_access">Allow access to files</string>
+    <string name="open_sample">Open a sample folder</string>
+    <string name="starting">Starting…</string>
+    <string name="access_denied">Kept still can\'t read shared storage.</string>
+    <string name="storage_missing">Shared storage isn\'t available on this phone.</string>
+    <string name="binary_missing">The Kept program is missing from this install.</string>
+    <string name="stopped">Kept stopped.</string>
+</resources>

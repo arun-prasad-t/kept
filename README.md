@@ -51,8 +51,12 @@ The release binary is `target/release/kept`.
 
 ## Phone
 
-This base runs on a computer. The rules and the scan are the library a phone shell would call. Android does not give an ordinary app a last-opened time, and another app's cache stays out of reach without root or Shizuku. Kept does not pretend otherwise.
+The Android app is `kept-android-arm64.apk` on the GitHub release. It runs on ARM64 phones. Install that file from the release (Android asks you to allow this source). Every release is signed with the same debug key, so a newer APK installs over the older one. That key is in this repository and uses the public Android debug passwords. It is not a Play Store key.
+
+The app uses the same three rules. It says "last changed." Android does not tell an app when another app opened a file, and another app's private folders stay out of reach.
+
+The first screen can open a sample folder, or ask for access to shared storage: Downloads, photos, and the other files on the phone. Trash stays in the app's own folder on that same storage, so a file can be moved back. Nothing is deleted until you move it to Trash. The page listens on `127.0.0.1` and only answers the Kept app that started it.
 
 ## Release
 
-Tag `v0.1.1` (or the next version) and push the tag. The release workflow tests and builds Linux, macOS, and Windows binaries, writes `SHA256SUMS`, and attaches them to the GitHub release.
+Tag `v0.1.2` (or the next version) and push the tag. The release workflow tests and builds Linux, macOS, and Windows binaries and the ARM64 Android APK, writes `SHA256SUMS`, and attaches them to the GitHub release.
