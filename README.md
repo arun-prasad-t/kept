@@ -59,4 +59,4 @@ The first screen can open a sample folder, or ask for access to shared storage: 
 
 ## Release
 
-Tag `v0.1.2` (or the next version) and push the tag. The release workflow tests and builds Linux, macOS, and Windows binaries and the ARM64 Android APK, writes `SHA256SUMS`, and attaches them to the GitHub release.
+Tag `v0.1.3` (or the next version) and push the tag. The release workflow builds the ARM64 Android APK, writes `SHA256SUMS`, and attaches only `kept-android-arm64.apk` and `SHA256SUMS` to the GitHub release.
