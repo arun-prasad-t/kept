@@ -442,6 +442,26 @@ mod tests {
     use std::fs::File;
     use std::time::{Duration, SystemTime};
 
+    fn stamp_dir(path: &Path, when: SystemTime) {
+        #[cfg(windows)]
+        {
+            use std::fs::OpenOptions;
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+            OpenOptions::new()
+                .write(true)
+                .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+                .open(path)
+                .unwrap()
+                .set_modified(when)
+                .unwrap();
+        }
+        #[cfg(not(windows))]
+        {
+            File::open(path).unwrap().set_modified(when).unwrap();
+        }
+    }
+
     fn touch(path: &Path, bytes: u64, days: u64) {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).unwrap();
@@ -472,9 +492,8 @@ mod tests {
             10,
         );
         let bundle = root.join("proj/node_modules");
-        let dir = File::open(&bundle).unwrap();
         let when = SystemTime::now() - Duration::from_secs(200 * crate::DAY_SECS + 3600);
-        dir.set_modified(when).unwrap();
+        stamp_dir(&bundle, when);
 
         let scan = scan_path(&root, &skip);
         assert!(scan.file_count >= 6);

@@ -1,6 +1,6 @@
 [package]
 name = "kept"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "Apache-2.0"
 description = "A fast file manager that ranks heavy and old files, and lets you put them back."

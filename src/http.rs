@@ -80,10 +80,11 @@ impl Kept {
 
     pub fn serve_on(self, addr: &str) -> Result<Running, Box<dyn std::error::Error + Send + Sync>> {
         let server = Server::http(addr)?;
-        let port = match server.server_addr() {
-            tiny_http::ListenAddr::IP(socket) => socket.port(),
-            _ => return Err("Kept only listens on an IP address.".into()),
-        };
+        let port = server
+            .server_addr()
+            .to_ip()
+            .map(|socket| socket.port())
+            .ok_or("Kept only listens on an IP address.")?;
         let stop = Arc::new(AtomicBool::new(false));
         let stop_flag = Arc::clone(&stop);
         let thread = thread::spawn(move || loop {

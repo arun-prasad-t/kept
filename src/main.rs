@@ -194,9 +194,8 @@ fn make_demo() -> PathBuf {
         20 * 1024 * 1024,
         10,
     );
-    let dir = File::open(root.join("proj/node_modules")).expect("sample folder");
     let when = SystemTime::now() - Duration::from_secs(200 * 24 * 60 * 60 + 3600);
-    dir.set_modified(when).expect("sample time");
+    stamp(&root.join("proj/node_modules"), when).expect("sample time");
     root
 }
 
@@ -205,6 +204,25 @@ fn write_sized(path: &Path, bytes: u64, days: u64) {
     file.set_len(bytes).expect("sample size");
     let when = SystemTime::now() - Duration::from_secs(days * 24 * 60 * 60 + 3600);
     file.set_modified(when).expect("sample time");
+}
+
+fn stamp(path: &Path, when: SystemTime) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::fs::OpenOptions;
+        use std::os::windows::fs::OpenOptionsExt;
+        // Opening a directory needs this flag. A normal open is denied.
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        OpenOptions::new()
+            .write(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)?
+            .set_modified(when)
+    }
+    #[cfg(not(windows))]
+    {
+        File::open(path)?.set_modified(when)
+    }
 }
 
 fn open_browser(url: &str) {
