@@ -55,4 +55,4 @@ This base runs on a computer. The rules and the scan are the library a phone she
 
 ## Release
 
-Tag `v0.1.0` (or the next version) and push the tag. The release workflow builds Linux, macOS, and Windows binaries and attaches them to the GitHub release.
+Tag `v0.1.0` (or the next version) and push the tag. The release workflow tests and builds Linux, macOS, and Windows binaries, writes `SHA256SUMS`, and attaches them to the GitHub release.
