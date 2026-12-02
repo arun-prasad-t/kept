@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kept</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230D9488'/%3E%3Cpath d='M8 13h5l2 2h9v9H8z' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E">
+  <style>
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/jakarta-400.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("/fonts/jakarta-600.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Plus Jakarta Sans";
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("/fonts/jakarta-700.ttf") format("truetype");
+    }
+    :root {
+      --color-primary: #0D9488;
+      --color-on-primary: #000000;
+      --color-accent: #EA580C;
+      --color-on-accent: #000000;
+      --color-background: #F0FDFA;
+      --color-foreground: #134E4A;
+      --color-card: #FFFFFF;
+      --color-muted-foreground: #475569;
+      --color-border: #99F6E4;
+      --color-destructive: #DC2626;
+      --color-on-destructive: #FFFFFF;
+      --color-ring: #0D9488;
+      --color-danger-bg: #FEF2F2;
+      --color-danger-fg: #991B1B;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--color-background);
+      color: var(--color-foreground);
+      font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+    :focus-visible {
+      outline: 2px solid var(--color-ring);
+      outline-offset: 2px;
+    }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+    .skip {
+      position: absolute;
+      left: 12px;
+      top: -40px;
+      background: var(--color-card);
+      padding: 8px 12px;
+      z-index: 10;
+    }
+    .skip:focus { top: 12px; }
+    header, #main, .bar-inner, .nav-inner {
+      width: min(720px, 100%);
+      margin: 0 auto;
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+    header { padding-top: 20px; }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    h2 {
+      margin: 0 0 4px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .status-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    #status-text {
+      margin: 8px 0 0;
+      color: var(--color-muted-foreground);
+      font-size: 14px;
+    }
+    #root-btn {
+      display: block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      background: transparent;
+      border: none;
+      padding: 8px 0;
+      min-height: 44px;
+      text-align: left;
+      font-weight: 600;
+    }
+    #measure, #root-form button, .text-btn, .back {
+      border: 1px solid var(--color-border);
+      background: var(--color-card);
+      border-radius: 999px;
+      padding: 8px 14px;
+      min-height: 44px;
+      font-weight: 600;
+    }
+    #measure { flex: none; }
+    #measure:disabled { opacity: 0.6; cursor: default; }
+    #root-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 4px;
+    }
+    #root-form label { flex-basis: 100%; font-weight: 600; }
+    #root-input {
+      flex: 1 1 180px;
+      min-width: 0;
+      min-height: 44px;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: var(--color-card);
+    }
+    #main { padding-top: 8px; padding-bottom: 96px; }
+    body.has-bar #main { padding-bottom: 168px; }
+    .alert {
+      background: var(--color-danger-bg);
+      color: var(--color-danger-fg);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 0 0 12px;
+    }
+    .pile {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: "name chev" "bytes chev" "rule chev";
+      width: 100%;
+      text-align: left;
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin: 0 0 12px;
+      transition: border-color 180ms ease;
+    }
+    .pile:hover { border-color: var(--color-primary); }
+    .pile .name { grid-area: name; font-weight: 600; }
+    .pile .bytes {
+      grid-area: bytes;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    .pile .rule {
+      grid-area: rule;
+      color: var(--color-muted-foreground);
+      font-size: 14px;
+    }
+    .chev {
+      grid-area: chev;
+      align-self: center;
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid var(--color-primary);
+      border-top: 2px solid var(--color-primary);
+      transform: rotate(45deg);
+    }
+    .lead { color: var(--color-muted-foreground); margin: 0 0 16px; }
+    .back {
+      background: transparent;
+      border: none;
+      padding: 8px 0;
+      min-height: 44px;
+      font-weight: 600;
+      color: var(--color-primary);
+    }
+    .back::before {
+      content: "";
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-left: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+      margin-right: 8px;
+    }
+    .crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin: 4px 0 8px; }
+    .crumbs button {
+      background: none;
+      border: none;
+      color: var(--color-primary);
+      font-weight: 600;
+      min-height: 44px;
+      padding: 8px 4px;
+    }
+    .crumbs .sep { color: var(--color-muted-foreground); }
+    .toolbar { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+    .text-btn { background: transparent; }
+    .list { margin: 0; padding: 0; }
+    .row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      min-height: 56px;
+      border-bottom: 1px solid var(--color-border);
+    }
+    .row[aria-selected="true"] {
+      background: color-mix(in srgb, var(--color-primary) 14%, var(--color-card));
+      border-radius: 8px;
+    }
+    .check {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+    }
+    .check input { width: 20px; height: 20px; accent-color: var(--color-primary); }
+    button.main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      min-height: 44px;
+      background: none;
+      border: none;
+      text-align: left;
+      padding: 6px 0;
+    }
+    button.main:hover .name { color: var(--color-primary); }
+    .name, .meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .name { font-weight: 600; transition: color 180ms ease; }
+    .meta { color: var(--color-muted-foreground); font-size: 13px; line-height: 1.4; }
+    .size { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+    .icon { width: 20px; height: 20px; flex: none; color: var(--color-primary); }
+    .empty { color: var(--color-muted-foreground); margin: 12px 0; }
+    .hint { color: var(--color-muted-foreground); font-size: 13px; margin: 16px 0 0; }
+    .note { color: var(--color-muted-foreground); font-size: 13px; margin: 8px 0 0; }
+    nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 64px;
+      background: var(--color-card);
+      border-top: 1px solid var(--color-border);
+      z-index: 3;
+    }
+    .nav-inner {
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+    .nav-inner button {
+      margin: 10px 6px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--color-muted-foreground);
+      font-weight: 600;
+      min-height: 44px;
+    }
+    .nav-inner button[aria-current="page"] {
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+    }
+    #bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 64px;
+      background: var(--color-card);
+      border-top: 1px solid var(--color-border);
+      z-index: 4;
+    }
+    .bar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 64px;
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+    .bar-label { margin: 0; font-weight: 600; }
+    .bar-actions { display: flex; gap: 8px; }
+    #bar button, #toast button {
+      border: none;
+      border-radius: 999px;
+      min-height: 44px;
+      padding: 8px 16px;
+      font-weight: 600;
+    }
+    #bar button.primary { background: var(--color-accent); color: var(--color-on-accent); }
+    #bar button.quiet { background: transparent; color: var(--color-primary); }
+    #bar button.danger { background: var(--color-destructive); color: var(--color-on-destructive); }
+    #bar button:disabled { opacity: 0.6; cursor: default; }
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 80px;
+      transform: translateX(-50%);
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: calc(100% - 32px);
+      background: var(--color-foreground);
+      color: var(--color-background);
+      border-radius: 999px;
+      padding: 6px 8px 6px 16px;
+    }
+    body.has-bar #toast { bottom: 152px; }
+    #toast button {
+      background: transparent;
+      color: inherit;
+      border: 1px solid color-mix(in srgb, var(--color-background) 45%, transparent);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <h1>Kept</h1>
+    <button type="button" id="root-btn" data-act="change-root">Folder</button>
+    <form id="root-form" hidden>
+      <label for="root-input">Folder</label>
+      <input id="root-input" name="folder" type="text" spellcheck="false" autocomplete="off" inputmode="text">
+      <button type="submit">Use this folder</button>
+      <button type="button" data-act="cancel-root">Cancel</button>
+    </form>
+    <div class="status-row">
+      <p id="status-text">Starting…</p>
+      <button type="button" id="measure" data-act="rescan">Measure again</button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <div id="bar" hidden></div>
+  <nav aria-label="Sections">
+    <div class="nav-inner">
+      <button type="button" data-act="nav" data-to="cleanup">Cleanup</button>
+      <button type="button" data-act="nav" data-to="files">Files</button>
+      <button type="button" data-act="nav" data-to="trash" id="nav-trash">Trash</button>
+    </div>
+  </nav>
+  <div id="toast" role="status" hidden></div>
+  <script>
+    let status = null;
+    let view = { kind: "cleanup" };
+    let payload = null;
+    let selected = new Set();
+    let sizes = new Map();
+    let anchor = null;
+    let lastUndo = [];
+    let busy = false;
+    let confirmWipe = false;
+    let message = null;
+    let poll = null;
+
+    function h(tag, props, kids) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(props || {})) {
+        if (value == null || value === false) continue;
+        if (key === "class") node.className = value;
+        else if (key === "text") node.textContent = String(value);
+        else node.setAttribute(key, String(value));
+      }
+      for (const kid of kids || []) node.append(kid);
+      return node;
+    }
+
+    function icon(kind) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      svg.classList.add("icon");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "1.75");
+      path.setAttribute("stroke-linejoin", "round");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("d", kind === "dir"
+        ? "M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-10z"
+        : "M7 3.5h6.2L19 9.2V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1zM13 3.8V9h5.2");
+      svg.append(path);
+      return svg;
+    }
+
+    function fmt(n) {
+      n = Number(n) || 0;
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      if (n < 1024) return n + " B";
+      let value = n;
+      let unit = 0;
+      while (value >= 1024 && unit < units.length - 1) {
+        value /= 1024;
+        unit += 1;
+      }
+      const text = value >= 10 || Math.abs(value - Math.round(value)) < 0.05
+        ? String(Math.round(value))
+        : value.toFixed(1);
+      return text + " " + units[unit];
+    }
+
+    function filesLabel(n) {
+      return n === 1 ? "1 file" : Number(n).toLocaleString() + " files";
+    }
+
+    async function api(method, path, body) {
+      const response = await fetch(path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "That didn't work.");
+      return data;
+    }
+
+    function readRoute() {
+      const raw = (location.hash || "#/").replace(/^#/, "");
+      const [path, query = ""] = raw.split("?");
+      const params = new URLSearchParams(query);
+      if (path.startsWith("/pile/")) return { kind: "pile", id: decodeURIComponent(path.slice(6)) };
+      if (path === "/files") return { kind: "files", path: params.get("path") || "" };
+      if (path === "/trash") return { kind: "trash" };
+      return { kind: "cleanup" };
+    }
+
+    function statusLine() {
+      if (!status) return "Starting…";
+      const parts = [];
+      if (status.diskAvail != null && status.diskTotal != null) {
+        parts.push(fmt(status.diskAvail) + " free of " + fmt(status.diskTotal));
+      }
+      if (status.scanning && !status.fileCount) parts.push("Measuring folders…");
+      else if (status.fileCount) {
+        parts.push("Measured " + fmt(status.totalBytes) + " in " + Number(status.fileCount).toLocaleString() + " files");
+        if (status.elapsedMs) parts.push((status.elapsedMs / 1000).toFixed(1) + "s");
+      }
+      if (status.scanning && status.fileCount) parts.push("Measuring again…");
+      if (status.dirErrors) parts.push(status.dirErrors + " folders unreadable");
+      if (status.truncated) parts.push("Stale list may be partial");
+      if (status.error) parts.push(status.error);
+      return parts.join(" · ") || "Ready";
+    }
+
+    function paintStatus() {
+      document.getElementById("status-text").textContent = statusLine();
+      const button = document.getElementById("root-btn");
+      if (status) {
+        button.textContent = status.root;
+        button.setAttribute("aria-label", "Folder " + status.root + ". Change folder");
+      }
+      const measure = document.getElementById("measure");
+      measure.textContent = status && status.scanning ? "Measuring…" : "Measure again";
+      measure.disabled = !!(status && status.scanning);
+    }
+
+    function paintNav() {
+      const current = view.kind === "pile" ? "cleanup" : view.kind;
+      document.querySelectorAll("[data-act='nav']").forEach((button) => {
+        const on = button.dataset.to === current;
+        if (on) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+      const trash = document.getElementById("nav-trash");
+      const count = status ? status.trashCount : 0;
+      trash.textContent = count ? "Trash (" + count + ")" : "Trash";
+    }
+
+    function paintSelection() {
+      document.querySelectorAll(".row").forEach((row) => {
+        const on = selected.has(row.dataset.path);
+        row.setAttribute("aria-selected", on ? "true" : "false");
+        const box = row.querySelector("input");
+        if (box) box.checked = on;
+      });
+      paintBar();
+    }
+
+    function paintBar() {
+      const bar = document.getElementById("bar");
+      const count = selected.size;
+      const show = count > 0 || (view.kind === "trash" && confirmWipe);
+      bar.hidden = !show;
+      document.body.classList.toggle("has-bar", show);
+      bar.replaceChildren();
+      if (!show) return;
+      let bytes = 0;
+      for (const key of selected) bytes += sizes.get(key) || 0;
+      const label = count ? count + " selected · " + fmt(bytes) : "Delete everything in Trash?";
+      const actions = h("div", { class: "bar-actions" });
+      if (view.kind === "trash") {
+        actions.append(
+          h("button", { type: "button", class: "quiet", "data-act": "restore", text: "Put back", disabled: busy || count === 0 ? "" : null }),
+          h("button", { type: "button", class: "danger", "data-act": "destroy", text: confirmWipe ? "Confirm delete" : "Delete forever", disabled: busy ? "" : null })
+        );
+      } else {
+        actions.append(h("button", {
+          type: "button",
+          class: "primary",
+          "data-act": "trash",
+          text: busy ? "Moving…" : "Move to trash",
+          disabled: busy ? "" : null,
+        }));
+      }
+      bar.append(h("div", { class: "bar-inner" }, [
+        h("p", { class: "bar-label", text: label }),
+        actions,
+      ]));
+    }
+
+    function showToast(text, canUndo) {
+      const toast = document.getElementById("toast");
+      toast.hidden = false;
+      const kids = [h("span", { text })];
+      if (canUndo) kids.push(h("button", { type: "button", "data-act": "undo", text: "Undo" }));
+      toast.replaceChildren(...kids);
+    }
+
+    function hideToast() {
+      document.getElementById("toast").hidden = true;
+    }
+
+    function rowEl(item, browse) {
+      const key = item.path || item.id;
+      sizes.set(key, item.bytes || 0);
+      const meta = item.place && item.reason
+        ? item.place + " · " + item.reason
+        : (item.place || item.reason || "");
+      const button = h("button", { type: "button", class: "main", "data-act": "primary" }, [
+        icon(item.isDir ? "dir" : "file"),
+        h("span", {}, [
+          h("span", { class: "name", text: item.name }),
+          meta ? h("span", { class: "meta", text: meta }) : h("span"),
+        ]),
+      ]);
+      const size = item.isDir && browse ? "Folder" : fmt(item.bytes);
+      return h("div", {
+        class: "row",
+        role: "option",
+        "data-path": key,
+        "data-dir": item.isDir ? "1" : "0",
+        "aria-selected": "false",
+      }, [
+        h("label", { class: "check" }, [
+          h("input", { type: "checkbox", "data-act": "check", "aria-label": "Select " + item.name }),
+        ]),
+        button,
+        h("span", { class: "size", text: size }),
+      ]);
+    }
+
+    function listBox(label, items, browse) {
+      sizes = new Map();
+      const box = h("div", { class: "list", role: "listbox", "aria-multiselectable": "true", "aria-label": label });
+      items.forEach((item) => box.append(rowEl(item, browse)));
+      return box;
+    }
+
+    function cleanupView() {
+      const waiting = status && status.scanning && !status.fileCount;
+      const wrap = document.createDocumentFragment();
+      (status ? status.piles : []).forEach((pile) => {
+        wrap.append(h("button", { type: "button", class: "pile", "data-act": "open-pile", "data-id": pile.id }, [
+          h("span", { class: "name", text: pile.title }),
+          h("span", { class: "bytes", text: waiting ? "Measuring" : fmt(pile.bytes) }),
+          h("span", { class: "rule", text: waiting ? pile.rule : filesLabel(pile.count) + " · " + pile.rule }),
+          h("span", { class: "chev", "aria-hidden": "true" }),
+        ]));
+      });
+      wrap.append(h("p", { class: "hint", text: "Click a row to select it. Shift+click selects a range. Delete moves the selection to Trash. Ctrl+Z puts the last batch back." }));
+      return wrap;
+    }
+
+    function pileView() {
+      const wrap = document.createDocumentFragment();
+      wrap.append(h("button", { type: "button", class: "back", "data-act": "nav", "data-to": "cleanup", text: "Cleanup" }));
+      if (!payload) {
+        wrap.append(h("p", { class: "empty", text: message || "Still measuring this folder." }));
+        return wrap;
+      }
+      wrap.append(h("h2", { text: payload.title }));
+      wrap.append(h("p", { class: "lead", text: payload.rule }));
+      if (!payload.files.length) {
+        wrap.append(h("p", { class: "empty", text: status && status.scanning ? "Still measuring this folder." : "Nothing matches this rule." }));
+        return wrap;
+      }
+      wrap.append(h("div", { class: "toolbar" }, [
+        h("button", { type: "button", class: "text-btn", "data-act": "select-shown", text: payload.shown < payload.total ? "Select shown" : "Select all" }),
+      ]));
+      wrap.append(listBox(payload.title, payload.files, false));
+      if (payload.shown < payload.total) {
+        wrap.append(h("p", { class: "note", text: "Showing " + payload.shown + " of " + payload.total + ", " + payload.order + "." }));
+      }
+      wrap.append(h("p", { class: "hint", text: "Click a row to select it. Shift+click selects a range. Delete moves the selection to Trash." }));
+      return wrap;
+    }
+
+    function filesView() {
+      const wrap = document.createDocumentFragment();
+      const crumbs = payload && payload.crumbs ? payload.crumbs : [];
+      if (crumbs.length) {
+        const nav = h("div", { class: "crumbs" });
+        crumbs.forEach((crumb, index) => {
+          if (index) nav.append(h("span", { class: "sep", text: "/", "aria-hidden": "true" }));
+          nav.append(h("button", { type: "button", "data-act": "crumb", "data-path": crumb.path, text: crumb.name }));
+        });
+        wrap.append(nav);
+        wrap.append(h("h2", { text: crumbs[crumbs.length - 1].name }));
+      }
+      if (!payload) {
+        wrap.append(h("p", { class: "empty", text: message || "That folder can't be read." }));
+        return wrap;
+      }
+      if (!payload.entries.length) {
+        wrap.append(h("p", { class: "empty", text: "This folder is empty." }));
+      } else {
+        const items = payload.entries.map((entry) => ({ ...entry, place: "" }));
+        wrap.append(listBox("Files", items, true));
+      }
+      if (payload.truncated) wrap.append(h("p", { class: "note", text: "Showing the first 2,000 names." }));
+      wrap.append(h("p", { class: "hint", text: "Click a folder to open it. Click a file to select it. Backspace goes up. Delete moves the selection to Trash." }));
+      return wrap;
+    }
+
+    function trashView() {
+      const wrap = document.createDocumentFragment();
+      wrap.append(h("h2", { text: "Trash" }));
+      wrap.append(h("p", { class: "lead", text: "Files stay here until you delete them forever." }));
+      const items = payload && payload.items ? payload.items : [];
+      if (!items.length) {
+        wrap.append(h("p", { class: "empty", text: "Trash is empty." }));
+        return wrap;
+      }
+      const rows = items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        place: item.place ? "Was in " + item.place : "",
+        bytes: item.bytes,
+        isDir: item.isDir,
+        reason: "",
+      }));
+      wrap.append(h("div", { class: "toolbar" }, [
+        h("button", { type: "button", class: "text-btn", "data-act": "empty", text: confirmWipe && selected.size === 0 ? "Confirm delete" : "Empty trash" }),
+      ]));
+      wrap.append(listBox("Trash", rows, false));
+      return wrap;
+    }
+
+    function renderMain() {
+      const main = document.getElementById("main");
+      const nodes = [];
+      if (message) nodes.push(h("div", { class: "alert", role: "alert", text: message }));
+      const body = view.kind === "pile" ? pileView()
+        : view.kind === "files" ? filesView()
+        : view.kind === "trash" ? trashView()
+        : cleanupView();
+      main.replaceChildren(...nodes, body);
+      for (const key of [...selected]) {
+        if (!document.querySelector(".row[data-path='" + CSS.escape(key) + "']")) selected.delete(key);
+      }
+      paintSelection();
+    }
+
+    async function loadView() {
+      view = readRoute();
+      paintNav();
+      try {
+        if (view.kind === "pile") payload = await api("GET", "/api/pile/" + encodeURIComponent(view.id));
+        else if (view.kind === "files") {
+          const query = view.path ? "?path=" + encodeURIComponent(view.path) : "";
+          payload = await api("GET", "/api/list" + query);
+        } else if (view.kind === "trash") payload = await api("GET", "/api/trash");
+        else payload = null;
+        if (!message || view.kind === "cleanup") message = null;
+      } catch (error) {
+        payload = null;
+        message = error.message;
+      }
+      renderMain();
+    }
+
+    async function refreshStatus() {
+      status = await api("GET", "/api/status");
+      paintStatus();
+      paintNav();
+      if (status.scanning) startPoll();
+    }
+
+    function startPoll() {
+      if (poll) return;
+      poll = setInterval(async () => {
+        if (!status || !status.scanning) {
+          clearInterval(poll);
+          poll = null;
+          return;
+        }
+        try {
+          const next = await api("GET", "/api/status");
+          const was = status.scanning;
+          status = next;
+          paintStatus();
+          paintNav();
+          if (was && !status.scanning) {
+            clearInterval(poll);
+            poll = null;
+            await loadView();
+          } else if (view.kind === "cleanup") renderMain();
+        } catch (_) { /* keep the last good status */ }
+      }, 400);
+    }
+
+    function selectRange(from, to) {
+      const rows = [...document.querySelectorAll(".row")];
+      const start = rows.findIndex((row) => row.dataset.path === from);
+      const end = rows.findIndex((row) => row.dataset.path === to);
+      if (start < 0 || end < 0) return;
+      selected.clear();
+      const [lo, hi] = start < end ? [start, end] : [end, start];
+      for (let i = lo; i <= hi; i += 1) selected.add(rows[i].dataset.path);
+    }
+
+    async function moveToTrash() {
+      if (busy || selected.size === 0 || view.kind === "trash") return;
+      busy = true;
+      paintBar();
+      try {
+        const data = await api("POST", "/api/trash", { paths: [...selected] });
+        lastUndo = (data.moved || []).map((item) => item.id);
+        selected.clear();
+        message = data.errors && data.errors.length ? data.errors.join(" ") : null;
+        if (data.moved && data.moved.length) {
+          const count = data.moved.length;
+          showToast("Moved " + count + (count === 1 ? " item" : " items") + " to Trash", true);
+        } else hideToast();
+        await refreshStatus();
+        await loadView();
+      } catch (error) {
+        message = error.message;
+        renderMain();
+      } finally {
+        busy = false;
+        paintBar();
+      }
+    }
+
+    async function undo() {
+      if (busy || !lastUndo.length) return;
+      busy = true;
+      try {
+        const data = await api("POST", "/api/restore", { ids: lastUndo });
+        lastUndo = [];
+        hideToast();
+        message = data.errors && data.errors.length ? data.errors.join(" ") : null;
+        await refreshStatus();
+        await loadView();
+      } catch (error) {
+        message = error.message;
+        renderMain();
+      } finally {
+        busy = false;
+        paintBar();
+      }
+    }
+
+    async function putBack() {
+      if (busy || selected.size === 0) return;
+      busy = true;
+      try {
+        const data = await api("POST", "/api/restore", { ids: [...selected] });
+        selected.clear();
+        message = data.errors && data.errors.length ? data.errors.join(" ") : null;
+        await refreshStatus();
+        await loadView();
+      } catch (error) {
+        message = error.message;
+        renderMain();
+      } finally {
+        busy = false;
+        paintBar();
+      }
+    }
+
+    async function destroyNow() {
+      if (busy) return;
+      busy = true;
+      const ids = [...selected];
+      try {
+        const data = ids.length
+          ? await api("POST", "/api/trash/delete", { ids })
+          : await api("POST", "/api/trash/empty", {});
+        selected.clear();
+        confirmWipe = false;
+        lastUndo = [];
+        hideToast();
+        message = data.errors && data.errors.length ? data.errors.join(" ") : null;
+        await refreshStatus();
+        await loadView();
+      } catch (error) {
+        message = error.message;
+        renderMain();
+      } finally {
+        busy = false;
+        paintBar();
+      }
+    }
+
+    function typing(event) {
+      const tag = event.target && event.target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA";
+    }
+
+    async function onClick(event) {
+      const actNode = event.target.closest("[data-act]");
+      if (!actNode) return;
+      const act = actNode.dataset.act;
+      if (act === "nav") {
+        const to = actNode.dataset.to;
+        const hash = to === "files" ? "#/files" : to === "trash" ? "#/trash" : "#/";
+        if (location.hash === hash || (hash === "#/" && (location.hash === "" || location.hash === "#/"))) {
+          selected.clear();
+          confirmWipe = false;
+          await loadView();
+        } else location.hash = hash;
+        return;
+      }
+      if (act === "change-root") {
+        document.getElementById("root-input").value = status ? status.root : "";
+        document.getElementById("root-form").hidden = false;
+        document.getElementById("root-btn").hidden = true;
+        document.getElementById("root-input").focus();
+        return;
+      }
+      if (act === "cancel-root") {
+        document.getElementById("root-form").hidden = true;
+        document.getElementById("root-btn").hidden = false;
+        return;
+      }
+      if (act === "rescan") {
+        await api("POST", "/api/rescan", {});
+        await refreshStatus();
+        return;
+      }
+      if (act === "open-pile") {
+        location.hash = "#/pile/" + encodeURIComponent(actNode.dataset.id);
+        return;
+      }
+      if (act === "crumb") {
+        location.hash = "#/files?path=" + encodeURIComponent(actNode.dataset.path);
+        return;
+      }
+      if (act === "select-shown") {
+        selected.clear();
+        document.querySelectorAll(".row").forEach((row) => selected.add(row.dataset.path));
+        confirmWipe = false;
+        anchor = null;
+        paintSelection();
+        return;
+      }
+      if (act === "undo") { await undo(); return; }
+      if (act === "trash") { await moveToTrash(); return; }
+      if (act === "restore") { await putBack(); return; }
+      if (act === "empty") {
+        selected.clear();
+        confirmWipe = true;
+        paintSelection();
+        return;
+      }
+      if (act === "destroy") {
+        if (!confirmWipe) { confirmWipe = true; paintBar(); return; }
+        await destroyNow();
+        return;
+      }
+      if (act === "primary") {
+        const row = actNode.closest(".row");
+        if (!row) return;
+        const key = row.dataset.path;
+        const isDir = row.dataset.dir === "1";
+        if (isDir && view.kind === "files" && !event.shiftKey) {
+          location.hash = "#/files?path=" + encodeURIComponent(key);
+          return;
+        }
+        if (event.shiftKey && anchor) selectRange(anchor, key);
+        else {
+          if (selected.has(key)) selected.delete(key);
+          else selected.add(key);
+          anchor = key;
+        }
+        confirmWipe = false;
+        paintSelection();
+      }
+    }
+
+    function onChange(event) {
+      if (!event.target || event.target.type !== "checkbox") return;
+      const row = event.target.closest(".row");
+      if (!row) return;
+      const key = row.dataset.path;
+      if (event.target.checked) selected.add(key);
+      else selected.delete(key);
+      anchor = key;
+      confirmWipe = false;
+      paintSelection();
+    }
+
+    function onKey(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
+        event.preventDefault();
+        undo();
+        return;
+      }
+      if (typing(event)) {
+        if (event.key === "Escape") {
+          document.getElementById("root-form").hidden = true;
+          document.getElementById("root-btn").hidden = false;
+        }
+        return;
+      }
+      if (event.key === "Escape") {
+        confirmWipe = false;
+        selected.clear();
+        paintSelection();
+        return;
+      }
+      const buttons = [...document.querySelectorAll("#main button.main")];
+      const index = buttons.indexOf(document.activeElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (!buttons.length) return;
+        event.preventDefault();
+        const next = event.key === "ArrowDown"
+          ? Math.min(buttons.length - 1, index < 0 ? 0 : index + 1)
+          : Math.max(0, index < 0 ? 0 : index - 1);
+        buttons[next].focus();
+        buttons[next].scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if (event.key === "Backspace" && view.kind === "files") {
+        event.preventDefault();
+        const crumbs = payload && payload.crumbs ? payload.crumbs : [];
+        if (crumbs.length > 1) {
+          location.hash = "#/files?path=" + encodeURIComponent(crumbs[crumbs.length - 2].path);
+        }
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && view.kind !== "trash") {
+        event.preventDefault();
+        moveToTrash();
+      }
+    }
+
+    document.getElementById("root-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const path = document.getElementById("root-input").value.trim();
+      if (!path) return;
+      try {
+        await api("POST", "/api/root", { path });
+        document.getElementById("root-form").hidden = true;
+        document.getElementById("root-btn").hidden = false;
+        message = null;
+        await refreshStatus();
+        await loadView();
+      } catch (error) {
+        message = error.message;
+        renderMain();
+      }
+    });
+
+    document.body.addEventListener("click", (event) => { onClick(event); });
+    document.body.addEventListener("change", onChange);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("hashchange", async () => {
+      selected.clear();
+      anchor = null;
+      confirmWipe = false;
+      hideToast();
+      message = null;
+      await loadView();
+    });
+
+    refreshStatus()
+      .then(loadView)
+      .catch((error) => {
+        message = error.message || "Kept isn't responding.";
+        renderMain();
+      });
+  </script>
+</body>
+</html>

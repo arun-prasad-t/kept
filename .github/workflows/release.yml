@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: kept-linux-x86_64
+            bin: kept
+          - os: macos-latest
+            artifact: kept-macos-aarch64
+            bin: kept
+          - os: windows-latest
+            artifact: kept-windows-x86_64.exe
+            bin: kept.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Stage binary
+        shell: bash
+        run: cp "target/release/${{ matrix.bin }}" "${{ matrix.artifact }}"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.artifact }}
+          generate_release_notes: true
