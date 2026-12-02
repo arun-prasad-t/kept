@@ -100,7 +100,7 @@ dependencies = [
 
 [[package]]
 name = "kept"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "jwalk",
  "libc",
