@@ -1,5 +1,7 @@
 //! Scan, rank, and trash. The rules live here so the interface cannot invent a second set.
 
+pub mod config;
+pub mod dupes;
 mod http;
 mod scan;
 mod trash;
@@ -7,8 +9,13 @@ mod trash;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub use config::{is_path_protected, AppConfig, Rules};
+pub use dupes::{find_duplicates, DuplicateFile, DuplicateGroup, DuplicateReport, DUPE_MIN_BYTES};
 pub use http::Kept;
-pub use scan::{disk_space, list_dir, measure, scan_path, DiskSpace, Entry, Listing, Scan};
+pub use scan::{
+    category_page, disk_space, list_dir, list_dir_with_sizes, measure, scan_path, CategoryStat,
+    DiskSpace, Entry, Listing, Scan,
+};
 pub use trash::{TrashBatch, TrashItem, TrashStore};
 
 /// Files at least this large are "heavy".
@@ -25,10 +32,116 @@ pub const BOTH_SECS: u64 = BOTH_DAYS * DAY_SECS;
 /// Ranked rows returned to the page. The totals still cover the whole pile.
 pub const PAGE_CAP: usize = 200;
 pub const DIR_PAGE_CAP: usize = 2_000;
-/// ponytail: files under 20 MB stop being stored after this many, so a huge disk
-/// cannot exhaust memory. Everything at least 20 MB is still kept. Raise the cap
-/// if stale lists on large disks come back partial.
+/// Files under 20 MB stop being stored after this many, so a huge disk
+/// cannot exhaust memory. Everything at least 20 MB is still kept.
 pub const STORE_CAP: usize = 100_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Category {
+    Video,
+    Image,
+    Audio,
+    Installer,
+    Archive,
+    Document,
+    Bundle,
+    Other,
+}
+
+pub const CATEGORIES: [Category; 8] = [
+    Category::Video,
+    Category::Image,
+    Category::Installer,
+    Category::Archive,
+    Category::Document,
+    Category::Bundle,
+    Category::Audio,
+    Category::Other,
+];
+
+impl Category {
+    pub fn from_path(path: &Path, is_dir: bool) -> Self {
+        if is_dir {
+            return Self::Bundle;
+        }
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        match ext.as_str() {
+            "mp4" | "mkv" | "mov" | "avi" | "webm" | "3gp" | "m4v" | "wmv" | "flv" | "ts" => {
+                Self::Video
+            }
+            "jpg" | "jpeg" | "png" | "webp" | "gif" | "heic" | "heif" | "bmp" | "dng" | "raw"
+            | "cr2" | "nef" | "svg" | "avif" => Self::Image,
+            "mp3" | "m4a" | "flac" | "wav" | "ogg" | "aac" | "opus" | "wma" => Self::Audio,
+            "apk" | "xapk" | "apkm" | "aab" | "iso" | "img" | "dmg" | "deb" | "rpm" | "msi"
+            | "exe" | "appimage" => Self::Installer,
+            "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "tgz" | "zst" => Self::Archive,
+            "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" | "csv"
+            | "epub" | "odt" | "rtf" => Self::Document,
+            _ => Self::Other,
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "video" => Some(Self::Video),
+            "image" => Some(Self::Image),
+            "audio" => Some(Self::Audio),
+            "installer" => Some(Self::Installer),
+            "archive" => Some(Self::Archive),
+            "document" => Some(Self::Document),
+            "bundle" => Some(Self::Bundle),
+            "other" => Some(Self::Other),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Video => "video",
+            Self::Image => "image",
+            Self::Audio => "audio",
+            Self::Installer => "installer",
+            Self::Archive => "archive",
+            Self::Document => "document",
+            Self::Bundle => "bundle",
+            Self::Other => "other",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Video => "Videos",
+            Self::Image => "Photos",
+            Self::Audio => "Audio",
+            Self::Installer => "Installers",
+            Self::Archive => "Archives",
+            Self::Document => "Documents",
+            Self::Bundle => "Caches",
+            Self::Other => "Other",
+        }
+    }
+}
+
+/// Only safe raster image types may be streamed directly into an `<img>` preview.
+/// Never serve SVG or HTML inline.
+pub fn is_safe_preview_image(path: &Path) -> Option<&'static str> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())?;
+    match ext.as_str() {
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "png" => Some("image/png"),
+        "webp" => Some("image/webp"),
+        "gif" => Some("image/gif"),
+        "bmp" => Some("image/bmp"),
+        _ => None,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PileId {
@@ -66,15 +179,21 @@ impl PileId {
     }
 
     pub fn rule(self) -> String {
+        self.rule_with(&Rules::default())
+    }
+
+    pub fn rule_with(self, rules: &Rules) -> String {
         match self {
-            Self::Heavy => format!("{} or more", format_bytes(HEAVY_BYTES)),
+            Self::Heavy => format!("{} or more", format_bytes(rules.heavy_bytes)),
             Self::Stale => format!(
-                "Unchanged for {STALE_DAYS} days, and at least {}",
-                format_bytes(STALE_MIN_BYTES)
+                "Unchanged for {} days, and at least {}",
+                rules.stale_days,
+                format_bytes(rules.stale_min_bytes)
             ),
             Self::Both => format!(
-                "{} or more, and unchanged for {BOTH_DAYS} days",
-                format_bytes(BOTH_BYTES)
+                "{} or more, and unchanged for {} days",
+                format_bytes(rules.both_bytes),
+                rules.both_days
             ),
         }
     }
@@ -88,10 +207,18 @@ impl PileId {
     }
 
     pub fn matches(self, bytes: u64, age_secs: u64) -> bool {
+        self.matches_with(bytes, age_secs, &Rules::default())
+    }
+
+    pub fn matches_with(self, bytes: u64, age_secs: u64, rules: &Rules) -> bool {
         match self {
-            Self::Heavy => bytes >= HEAVY_BYTES,
-            Self::Stale => bytes >= STALE_MIN_BYTES && age_secs >= STALE_SECS,
-            Self::Both => bytes >= BOTH_BYTES && age_secs >= BOTH_SECS,
+            Self::Heavy => bytes >= rules.heavy_bytes,
+            Self::Stale => {
+                bytes >= rules.stale_min_bytes && age_secs >= rules.stale_days.saturating_mul(DAY_SECS)
+            }
+            Self::Both => {
+                bytes >= rules.both_bytes && age_secs >= rules.both_days.saturating_mul(DAY_SECS)
+            }
         }
     }
 
@@ -227,9 +354,19 @@ mod tests {
         assert!(PileId::Both.matches(BOTH_BYTES, BOTH_SECS));
         assert!(!PileId::Both.matches(BOTH_BYTES, BOTH_SECS - 1));
         assert!(!PileId::Both.matches(BOTH_BYTES - 1, BOTH_SECS));
-        // A file can sit in more than one pile. The page says which rule matched.
         assert!(PileId::Heavy.matches(80 * 1024 * 1024, 200 * DAY_SECS));
         assert!(PileId::Stale.matches(80 * 1024 * 1024, 200 * DAY_SECS));
         assert!(PileId::Both.matches(80 * 1024 * 1024, 200 * DAY_SECS));
+    }
+
+    #[test]
+    fn categories_and_safe_previews() {
+        assert_eq!(Category::from_path(Path::new("a.APK"), false), Category::Installer);
+        assert_eq!(Category::from_path(Path::new("clip.mp4"), false), Category::Video);
+        assert_eq!(Category::from_path(Path::new("node_modules"), true), Category::Bundle);
+        assert_eq!(is_safe_preview_image(Path::new("photo.JPG")), Some("image/jpeg"));
+        assert_eq!(is_safe_preview_image(Path::new("pic.png")), Some("image/png"));
+        assert_eq!(is_safe_preview_image(Path::new("bad.svg")), None);
+        assert_eq!(is_safe_preview_image(Path::new("page.html")), None);
     }
 }

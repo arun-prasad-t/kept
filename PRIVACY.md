@@ -1,7 +1,17 @@
-# Privacy
+# Privacy Policy
 
-Kept does not have an account, analytics, or a server of its own.
+Kept has no user account, no ads, no analytics, and no backend server of its own.
 
-A scan reads file names, sizes, and the last-changed time. It does not read file contents. The page, including its fonts, is stored inside the app and loaded from your machine.
+## What Kept reads on your device
 
-Trash keeps a local journal of the original paths so files can be put back. That journal lives in the data directory on this computer (`~/.local/share/kept`, or the folder you pass with `--data`). On a phone it lives in the app's own storage, and Android backup is off.
+A scan reads file names, sizes, folder paths, and the last-changed timestamp to sort files into Heavy, Stale, Heavy & Stale, and type categories. It never uploads files or metadata anywhere.
+
+When checking for **exact duplicates**, Kept computes SHA-256 hashes strictly locally on your device for files that share the same byte size (256 KB and larger). File contents never leave your device.
+
+## Local Trash and settings
+
+Trash keeps a local journal of original paths so files can be restored anytime. Settings, custom rules, protected items, and reclaimed-space totals are stored locally in `config.json` inside Kept's data directory. On Android, backup is disabled (`android:allowBackup="false"`).
+
+## Optional Kept Pro purchases
+
+If you choose to upgrade to Kept Pro on Google Play, payments and purchase verification are handled directly by Google Play Billing. Kept only stores whether Pro is unlocked on your device.

@@ -1,9 +1,35 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
 
-val keptVersionName = (findProperty("keptVersionName") as String?) ?: "0.1.2"
-val keptVersionCode = (findProperty("keptVersionCode") as String?)?.toIntOrNull() ?: 102
+val keptVersionName = (findProperty("keptVersionName") as String?) ?: "0.2.0"
+val keptVersionCode = (findProperty("keptVersionCode") as String?)?.toIntOrNull() ?: 200
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+
+fun signingProp(propKey: String, envKey: String): String? {
+    val fromFile = keystoreProps.getProperty(propKey)?.trim()
+    if (!fromFile.isNullOrEmpty()) return fromFile
+    val fromEnv = System.getenv(envKey)?.trim()
+    return if (fromEnv.isNullOrEmpty()) null else fromEnv
+}
+
+val releaseStoreFile = signingProp("storeFile", "KEPT_STORE_FILE")
+val releaseStorePassword = signingProp("storePassword", "KEPT_STORE_PASSWORD")
+val releaseKeyAlias = signingProp("keyAlias", "KEPT_KEY_ALIAS")
+val releaseKeyPassword = signingProp("keyPassword", "KEPT_KEY_PASSWORD")
+val hasReleaseKey = releaseStoreFile != null
+    && releaseStorePassword != null
+    && releaseKeyAlias != null
+    && releaseKeyPassword != null
+    && file(releaseStoreFile).isFile
 
 android {
     namespace = "app.kept.phone"
@@ -21,20 +47,36 @@ android {
     }
 
     signingConfigs {
-        // Same key on every GitHub build so a newer APK installs over the last one.
-        // Passwords are the public Android debug passwords. This is not a Play key.
+        // Sideload key used when no Play Store upload key is configured.
         create("sideload") {
             storeFile = rootProject.file("../signing/kept-android.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("sideload")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("sideload")
+            }
         }
     }
 
@@ -53,5 +95,12 @@ android {
 
     lint {
         abortOnError = true
+        disable += setOf("ScopedStorage")
     }
+}
+
+dependencies {
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.22"))
+    implementation("androidx.core:core:1.13.1")
+    implementation("com.android.billingclient:billing:7.1.1")
 }

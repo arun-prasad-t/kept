@@ -2,12 +2,23 @@
 <resources>
     <string name="app_name">Kept</string>
     <string name="gate_title">Kept</string>
-    <string name="gate_body">Kept ranks files by size and the last time they were changed. It does not know when another app opened a file.\n\nShared storage — Downloads, photos, and the other files on this phone — needs access. Other apps\' private folders stay out of reach.\n\nNothing is deleted until you move it to Trash. Until you allow access, you can open a sample folder.</string>
+    <string name="gate_subtitle">Calm, private storage cleanup</string>
+    <string name="gate_disclosure_title">Why Kept needs file access</string>
+    <string name="gate_disclosure_body">To rank heavy, old, and duplicate files across Downloads, photos, and shared storage, Android requires All Files Access. Other apps\' private folders stay out of reach.</string>
+    <string name="gate_point_1_title">Offline &amp; private</string>
+    <string name="gate_point_1_body">Scans names, sizes, and last-changed dates right on your phone. Zero ads, zero uploads.</string>
+    <string name="gate_point_2_title">Reversible Trash</string>
+    <string name="gate_point_2_body">Nothing is deleted until you move it to Trash. Put items back anytime, or confirm to delete forever.</string>
+    <string name="gate_point_3_title">Honest rules</string>
+    <string name="gate_point_3_body">Always says \"last changed\" — Android doesn\'t tell apps when another app opened a file.</string>
     <string name="allow_access">Allow access to files</string>
-    <string name="open_sample">Open a sample folder</string>
-    <string name="starting">Starting…</string>
+    <string name="open_sample">Try a sample folder</string>
+    <string name="starting">Starting local engine…</string>
     <string name="access_denied">Kept still can\'t read shared storage.</string>
     <string name="storage_missing">Shared storage isn\'t available on this phone.</string>
-    <string name="binary_missing">The Kept program is missing from this install.</string>
+    <string name="binary_missing">The Kept engine is missing from this install.</string>
     <string name="stopped">Kept stopped.</string>
+    <string name="logo_desc">Kept app icon</string>
+    <string name="file_open_error">No app found to open this file.</string>
+    <string name="file_missing">That file is no longer available.</string>
 </resources>

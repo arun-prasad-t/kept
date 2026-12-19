@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
-# Build the ARM64 sideload APK. The Rust program is packed as libkept.so,
-# which is the file Android will actually execute.
+# Build the ARM64 Android APK (and optionally AAB with --bundle).
+# The Rust program is packed as libkept.so with 16 KB ELF page alignment.
 set -euo pipefail
+
+BUILD_BUNDLE=0
+for arg in "$@"; do
+  case "$arg" in
+    --bundle) BUILD_BUNDLE=1 ;;
+    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
@@ -18,15 +26,18 @@ if [[ ! -x "$SDKMANAGER" ]]; then
   rm -f "$tmp"
 fi
 
-timeout 120 yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-"$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
-  "platforms;android-35" \
-  "build-tools;35.0.0" \
-  "ndk;${NDK_VERSION}"
+if [[ ! -d "$ANDROID_HOME/ndk/${NDK_VERSION}" ]] || [[ ! -d "$ANDROID_HOME/platforms/android-35" ]] || [[ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]]; then
+  timeout 120 yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
+  "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install \
+    "platforms;android-35" \
+    "build-tools;35.0.0" \
+    "ndk;${NDK_VERSION}"
+fi
 
 NDK="$ANDROID_HOME/ndk/${NDK_VERSION}"
 HOST="$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64"
 CLANG="$NDK/toolchains/llvm/prebuilt/${HOST}/bin/aarch64-linux-android26-clang"
+READELF="$NDK/toolchains/llvm/prebuilt/${HOST}/bin/llvm-readelf"
 if [[ ! -x "$CLANG" ]]; then
   echo "missing Android linker: $CLANG" >&2
   exit 1
@@ -34,7 +45,7 @@ fi
 
 rustup target add aarch64-linux-android
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CLANG"
-# 16 KB pages, so the program loads on current phones.
+# 16 KB pages, required for Android 15/16 and Google Play.
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 
@@ -47,9 +58,18 @@ cp -f "$ROOT/target/aarch64-linux-android/release/kept" "$ABI_DIR/libkept.so"
 "$NDK/toolchains/llvm/prebuilt/${HOST}/bin/llvm-strip" --strip-unneeded "$ABI_DIR/libkept.so"
 chmod 755 "$ABI_DIR/libkept.so"
 
+# Verify 16 KB ELF LOAD alignment.
+if [[ -x "$READELF" ]]; then
+  if ! "$READELF" -l "$ABI_DIR/libkept.so" | awk '/LOAD/{p=1} p && /0x4000|0x10000/{ok=1} END{exit !ok}'; then
+    echo "warning: could not confirm 16 KB alignment in libkept.so" >&2
+  else
+    echo "verified: libkept.so has >= 16 KB ELF LOAD alignment"
+  fi
+fi
+
 name="$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)"
 if [[ ! "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "Cargo.toml version must look like 0.1.2, not ${name}" >&2
+  echo "Cargo.toml version must look like 0.2.0, not ${name}" >&2
   exit 1
 fi
 IFS=. read -r major minor patch <<<"$name"
@@ -57,9 +77,15 @@ code=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
 
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$ROOT/android/local.properties"
 chmod +x "$ROOT/android/gradlew"
+
+GRADLE_TASKS=("assembleRelease")
+if [[ "$BUILD_BUNDLE" -eq 1 ]]; then
+  GRADLE_TASKS+=("bundleRelease")
+fi
+
 (
   cd "$ROOT/android"
-  ./gradlew --no-daemon assembleRelease \
+  ./gradlew --no-daemon "${GRADLE_TASKS[@]}" \
     -PkeptVersionName="$name" \
     -PkeptVersionCode="$code"
 )
@@ -80,3 +106,11 @@ if "lib/arm64-v8a/libkept.so" not in names:
     raise SystemExit("apk is missing libkept.so")
 PY
 echo "apk: $ROOT/outputs/kept-android-arm64.apk (Kept ${name}, versionCode ${code})"
+
+if [[ "$BUILD_BUNDLE" -eq 1 ]]; then
+  aab="$ROOT/android/app/build/outputs/bundle/release/app-release.aab"
+  if [[ -f "$aab" ]]; then
+    cp -f "$aab" "$ROOT/outputs/kept-android-arm64.aab"
+    echo "aab: $ROOT/outputs/kept-android-arm64.aab"
+  fi
+fi
