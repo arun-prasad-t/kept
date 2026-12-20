@@ -24,6 +24,9 @@ const BUNDLES: &[&str] = &[
     ".venv",
     "bower_components",
     ".thumbnails",
+    ".Statuses",
+    "LOST.DIR",
+    "Lost.dir",
 ];
 
 #[derive(Clone, Debug)]
@@ -167,7 +170,8 @@ pub fn scan_path(root: &Path, skip: &Path) -> Scan {
         .process_read_dir(move |_depth, _dir, _state, children| {
             children.retain(|child| match child {
                 Ok(entry) => {
-                    if entry.file_name() == ".git" {
+                    let name = entry.file_name();
+                    if name == ".git" || name == ".kept-trash" {
                         return false;
                     }
                     let path = entry.path();
@@ -186,7 +190,11 @@ pub fn scan_path(root: &Path, skip: &Path) -> Scan {
             }
         };
         let path = entry.path();
-        if has_git(&path) || path.starts_with(&skip) || is_virtual(&path) {
+        if has_git(&path)
+            || has_kept_trash(&path)
+            || path.starts_with(&skip)
+            || is_virtual(&path)
+        {
             continue;
         }
         let file_type = entry.file_type();
@@ -232,9 +240,10 @@ pub fn scan_path(root: &Path, skip: &Path) -> Scan {
         cat.0 += 1;
         cat.1 += len;
 
-        // Keep files >= DUPE_MIN_BYTES (256 KB) so exact duplicate finder and
-        // custom rules can evaluate them without rescanning.
-        if len < DUPE_MIN_BYTES {
+        // Keep files >= DUPE_MIN_BYTES (256 KB), plus screenshots and camera
+        // images >= 100 B so expired screenshots and rapid bursts are detected.
+        let keep_small_media = category == Category::Image && len >= 100 && is_radar_image_path(&path);
+        if len < DUPE_MIN_BYTES && !keep_small_media {
             continue;
         }
         if len >= BOTH_BYTES || stored_small < STORE_CAP {
@@ -463,6 +472,9 @@ pub fn list_dir_with_sizes(
             Err(_) => continue,
         };
         let child = item.path();
+        if child.file_name().is_some_and(|n| n == ".kept-trash") {
+            continue;
+        }
         let meta = match fs::symlink_metadata(&child) {
             Ok(meta) => meta,
             Err(_) => continue,
@@ -643,6 +655,16 @@ pub(crate) fn mtime(meta: &Metadata) -> u64 {
 fn has_git(path: &Path) -> bool {
     path.components()
         .any(|component| matches!(component, Component::Normal(name) if name == ".git"))
+}
+
+fn has_kept_trash(path: &Path) -> bool {
+    path.components()
+        .any(|component| matches!(component, Component::Normal(name) if name == ".kept-trash"))
+}
+
+fn is_radar_image_path(path: &Path) -> bool {
+    let lower = path.to_string_lossy().to_ascii_lowercase();
+    lower.contains("screenshot") || lower.contains("/camera/") || lower.contains("/dcim/")
 }
 
 fn is_virtual(path: &Path) -> bool {

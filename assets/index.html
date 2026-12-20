@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Kept ranks heavy, old, and duplicate files locally and lets you move them to Trash with instant undo.">
+  <meta name="description" content="Kept uses a zero-regret RVI engine to find forgotten, heavy, stale, and duplicate files locally with live image/video previews, instant lazy loading, and reversible Trash.">
   <meta name="color-scheme" content="light dark">
   <script>
     try {
@@ -17,125 +17,66 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F766E'/%3E%3Cpath d='M7 12.5A2 2 0 0 1 9 10.5h4.5l2 2H23a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z' fill='%23F5F8F7'/%3E%3Ccircle cx='19.5' cy='18' r='2.5' fill='%230F766E'/%3E%3C/svg%3E">
   <style>
     @font-face {
-      font-family: "Plus Jakarta Sans";
-      font-style: normal;
-      font-weight: 400;
-      font-display: swap;
+      font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 400; font-display: swap;
       src: url("/fonts/jakarta-400.ttf") format("truetype");
     }
     @font-face {
-      font-family: "Plus Jakarta Sans";
-      font-style: normal;
-      font-weight: 600;
-      font-display: swap;
+      font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 600; font-display: swap;
       src: url("/fonts/jakarta-600.ttf") format("truetype");
     }
     @font-face {
-      font-family: "Plus Jakarta Sans";
-      font-style: normal;
-      font-weight: 700;
-      font-display: swap;
+      font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 700; font-display: swap;
       src: url("/fonts/jakarta-700.ttf") format("truetype");
     }
 
     :root {
       color-scheme: light dark;
+      --bg-l: #F5F8F7; --bg-d: #0B1211;
+      --surface-l: #FFFFFF; --surface-d: #131E1C;
+      --subtle-l: #EDF3F1; --subtle-d: #1A2825;
+      --ink-l: #0E2421; --ink-d: #EAF4F2;
+      --muted-l: #4F6561; --muted-d: #8EA6A1;
+      --border-l: #DCE6E3; --border-d: #233531;
+      --brand-l: #0F766E; --brand-d: #2DD4BF;
+      --on-brand-l: #FFFFFF; --on-brand-d: #042F2E;
+      --brand-soft-l: #E6F4F1; --brand-soft-d: #12332E;
+      --action-l: #C2410C; --action-d: #FB923C;
+      --on-action-l: #FFFFFF; --on-action-d: #291205;
+      --danger-l: #DC2626; --danger-d: #F87171;
+      --danger-soft-l: #FEF2F2; --danger-soft-d: #2D1616;
+      --warn-l: #B45309; --warn-d: #FBBF24;
+      --warn-soft-l: #FFFBEB; --warn-soft-d: #2A2112;
 
-      /* Raw light/dark pairs for fallback & light-dark() */
-      --bg-l: #F5F8F7;
-      --bg-d: #0B1211;
-      --surface-l: #FFFFFF;
-      --surface-d: #131E1C;
-      --subtle-l: #EDF3F1;
-      --subtle-d: #1A2825;
-      --ink-l: #0E2421;
-      --ink-d: #EAF4F2;
-      --muted-l: #4F6561;
-      --muted-d: #8EA6A1;
-      --border-l: #DCE6E3;
-      --border-d: #233531;
-      --brand-l: #0F766E;
-      --brand-d: #2DD4BF;
-      --on-brand-l: #FFFFFF;
-      --on-brand-d: #042F2E;
-      --brand-soft-l: #E6F4F1;
-      --brand-soft-d: #11302C;
-      --action-l: #C2410C;
-      --action-d: #FB923C;
-      --on-action-l: #FFFFFF;
-      --on-action-d: #291205;
-      --danger-l: #DC2626;
-      --danger-d: #F87171;
-      --danger-soft-l: #FEF2F2;
-      --danger-soft-d: #2D1616;
-      --warn-l: #B45309;
-      --warn-d: #FBBF24;
-      --warn-soft-l: #FFFBEB;
-      --warn-soft-d: #2A2112;
-
-      /* Default light tokens (fallback for WebViews without light-dark()) */
-      --bg: var(--bg-l);
-      --surface: var(--surface-l);
-      --subtle: var(--subtle-l);
-      --ink: var(--ink-l);
-      --muted: var(--muted-l);
-      --border: var(--border-l);
-      --brand: var(--brand-l);
-      --on-brand: var(--on-brand-l);
-      --brand-soft: var(--brand-soft-l);
-      --action: var(--action-l);
-      --on-action: var(--on-action-l);
-      --danger: var(--danger-l);
-      --danger-soft: var(--danger-soft-l);
-      --warn: var(--warn-l);
-      --warn-soft: var(--warn-soft-l);
+      --bg: var(--bg-l); --surface: var(--surface-l); --subtle: var(--subtle-l);
+      --ink: var(--ink-l); --muted: var(--muted-l); --border: var(--border-l);
+      --brand: var(--brand-l); --on-brand: var(--on-brand-l); --brand-soft: var(--brand-soft-l);
+      --action: var(--action-l); --on-action: var(--on-action-l);
+      --danger: var(--danger-l); --danger-soft: var(--danger-soft-l);
+      --warn: var(--warn-l); --warn-soft: var(--warn-soft-l);
       --shadow-card: 0 1px 2px rgba(14, 36, 33, 0.05), 0 6px 20px rgba(14, 36, 33, 0.04);
       --shadow-float: 0 10px 30px rgba(14, 36, 33, 0.14);
 
-      /* Category palette */
-      --cat-video: #0F766E;
-      --cat-image: #0284C7;
-      --cat-installer: #C2410C;
-      --cat-archive: #B45309;
-      --cat-document: #475569;
-      --cat-bundle: #64748B;
-      --cat-audio: #0D9488;
-      --cat-other: #78716C;
+      --cat-video: #0F766E; --cat-image: #0284C7; --cat-installer: #C2410C;
+      --cat-archive: #B45309; --cat-document: #475569; --cat-bundle: #64748B;
+      --cat-audio: #0D9488; --cat-other: #78716C;
 
-      --radius-sm: 10px;
-      --radius-md: 14px;
-      --radius-lg: 20px;
-      --nav-h: 68px;
-      --safe-b: env(safe-area-inset-bottom, 0px);
+      --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px;
+      --nav-h: 68px; --safe-b: env(safe-area-inset-bottom, 0px);
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: var(--bg-d);
-        --surface: var(--surface-d);
-        --subtle: var(--subtle-d);
-        --ink: var(--ink-d);
-        --muted: var(--muted-d);
-        --border: var(--border-d);
-        --brand: var(--brand-d);
-        --on-brand: var(--on-brand-d);
-        --brand-soft: var(--brand-soft-d);
-        --action: var(--action-d);
-        --on-action: var(--on-action-d);
-        --danger: var(--danger-d);
-        --danger-soft: var(--danger-soft-d);
-        --warn: var(--warn-d);
-        --warn-soft: var(--warn-soft-d);
+        --bg: var(--bg-d); --surface: var(--surface-d); --subtle: var(--subtle-d);
+        --ink: var(--ink-d); --muted: var(--muted-d); --border: var(--border-d);
+        --brand: var(--brand-d); --on-brand: var(--on-brand-d); --brand-soft: var(--brand-soft-d);
+        --action: var(--action-d); --on-action: var(--on-action-d);
+        --danger: var(--danger-d); --danger-soft: var(--danger-soft-d);
+        --warn: var(--warn-d); --warn-soft: var(--warn-soft-d);
         --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
         --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.55);
-        --cat-video: #2DD4BF;
-        --cat-image: #38BDF8;
-        --cat-installer: #FB923C;
-        --cat-archive: #FBBF24;
-        --cat-document: #94A3B8;
-        --cat-bundle: #A1B5B1;
-        --cat-audio: #5EEAD4;
-        --cat-other: #A8A29E;
+        --cat-video: #2DD4BF; --cat-image: #38BDF8; --cat-installer: #FB923C;
+        --cat-archive: #FBBF24; --cat-document: #94A3B8; --cat-bundle: #A1B5B1;
+        --cat-audio: #5EEAD4; --cat-other: #A8A29E;
       }
     }
 
@@ -161,1156 +102,485 @@
 
     :root:has(> head > meta[name="color-scheme"][content="dark"]) {
       color-scheme: dark;
-      --bg: var(--bg-d);
-      --surface: var(--surface-d);
-      --subtle: var(--subtle-d);
-      --ink: var(--ink-d);
-      --muted: var(--muted-d);
-      --border: var(--border-d);
-      --brand: var(--brand-d);
-      --on-brand: var(--on-brand-d);
-      --brand-soft: var(--brand-soft-d);
-      --action: var(--action-d);
-      --on-action: var(--on-action-d);
-      --danger: var(--danger-d);
-      --danger-soft: var(--danger-soft-d);
-      --warn: var(--warn-d);
-      --warn-soft: var(--warn-soft-d);
+      --bg: var(--bg-d); --surface: var(--surface-d); --subtle: var(--subtle-d);
+      --ink: var(--ink-d); --muted: var(--muted-d); --border: var(--border-d);
+      --brand: var(--brand-d); --on-brand: var(--on-brand-d); --brand-soft: var(--brand-soft-d);
+      --action: var(--action-d); --on-action: var(--on-action-d);
+      --danger: var(--danger-d); --danger-soft: var(--danger-soft-d);
+      --warn: var(--warn-d); --warn-soft: var(--warn-soft-d);
       --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
       --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.55);
-      --cat-video: #2DD4BF;
-      --cat-image: #38BDF8;
-      --cat-installer: #FB923C;
-      --cat-archive: #FBBF24;
-      --cat-document: #94A3B8;
-      --cat-bundle: #A1B5B1;
-      --cat-audio: #5EEAD4;
-      --cat-other: #A8A29E;
+      --cat-video: #2DD4BF; --cat-image: #38BDF8; --cat-installer: #FB923C;
+      --cat-archive: #FBBF24; --cat-document: #94A3B8; --cat-bundle: #A1B5B1;
+      --cat-audio: #5EEAD4; --cat-other: #A8A29E;
     }
 
     :root:has(> head > meta[name="color-scheme"][content="light"]) {
       color-scheme: light;
-      --bg: var(--bg-l);
-      --surface: var(--surface-l);
-      --subtle: var(--subtle-l);
-      --ink: var(--ink-l);
-      --muted: var(--muted-l);
-      --border: var(--border-l);
-      --brand: var(--brand-l);
-      --on-brand: var(--on-brand-l);
-      --brand-soft: var(--brand-soft-l);
-      --action: var(--action-l);
-      --on-action: var(--on-action-l);
-      --danger: var(--danger-l);
-      --danger-soft: var(--danger-soft-l);
-      --warn: var(--warn-l);
-      --warn-soft: var(--warn-soft-l);
+      --bg: var(--bg-l); --surface: var(--surface-l); --subtle: var(--subtle-l);
+      --ink: var(--ink-l); --muted: var(--muted-l); --border: var(--border-l);
+      --brand: var(--brand-l); --on-brand: var(--on-brand-l); --brand-soft: var(--brand-soft-l);
+      --action: var(--action-l); --on-action: var(--on-action-l);
+      --danger: var(--danger-l); --danger-soft: var(--danger-soft-l);
+      --warn: var(--warn-l); --warn-soft: var(--warn-soft-l);
       --shadow-card: 0 1px 2px rgba(14, 36, 33, 0.05), 0 6px 20px rgba(14, 36, 33, 0.04);
       --shadow-float: 0 10px 30px rgba(14, 36, 33, 0.14);
-      --cat-video: #0F766E;
-      --cat-image: #0284C7;
-      --cat-installer: #C2410C;
-      --cat-archive: #B45309;
-      --cat-document: #475569;
-      --cat-bundle: #64748B;
-      --cat-audio: #0D9488;
-      --cat-other: #78716C;
+      --cat-video: #0F766E; --cat-image: #0284C7; --cat-installer: #C2410C;
+      --cat-archive: #B45309; --cat-document: #475569; --cat-bundle: #64748B;
+      --cat-audio: #0D9488; --cat-other: #78716C;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; padding: 0; }
     body {
-      background: var(--bg);
-      color: var(--ink);
+      background: var(--bg); color: var(--ink);
       font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 15px;
-      line-height: 1.48;
-      min-height: 100dvh;
-      accent-color: var(--brand);
+      font-size: 15px; line-height: 1.48; min-height: 100dvh; accent-color: var(--brand);
     }
 
     button, input, select { font: inherit; color: inherit; }
     button { cursor: pointer; }
     button:disabled { opacity: 0.55; cursor: default; }
     [hidden] { display: none !important; }
-    :focus-visible {
-      outline: 2px solid var(--brand);
-      outline-offset: 2px;
-    }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
     .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: -1px;
-      padding: 0;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
     }
-
     .skip {
-      position: absolute;
-      left: 12px;
-      top: -60px;
-      background: var(--surface);
-      color: var(--ink);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 8px 12px;
-      z-index: 100;
-      text-decoration: none;
-      font-weight: 600;
+      position: absolute; left: 12px; top: -60px; background: var(--surface);
+      color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 8px 12px; z-index: 100; text-decoration: none; font-weight: 600;
     }
     .skip:focus { top: 12px; }
 
-    .shell {
-      width: min(760px, 100%);
-      margin: 0 auto;
-      padding-left: 16px;
-      padding-right: 16px;
-    }
+    .shell { width: min(760px, 100%); margin: 0 auto; padding-left: 16px; padding-right: 16px; }
 
     /* Header */
     header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: color-mix(in srgb, var(--bg) 92%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid transparent;
-      transition: border-color 180ms ease;
+      position: sticky; top: 0; z-index: 20;
+      background: color-mix(in srgb, var(--bg) 94%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid transparent; transition: border-color 180ms ease;
     }
     header.scrolled { border-bottom-color: var(--border); }
     .header-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding-top: 14px;
-      padding-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 14px; padding-bottom: 10px;
     }
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
+    .brand-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .logo-mark {
-      width: 28px;
-      height: 28px;
-      flex: none;
-      border-radius: 8px;
-      background: var(--brand);
-      color: var(--on-brand);
-      display: grid;
-      place-items: center;
+      width: 28px; height: 28px; flex: none; border-radius: 8px;
+      background: var(--brand); color: var(--on-brand); display: grid; place-items: center;
     }
     .logo-mark svg { width: 17px; height: 17px; }
-    h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.03em; }
     .pro-badge {
-      display: inline-flex;
-      align-items: center;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: var(--brand-soft);
-      color: var(--brand);
-      text-transform: uppercase;
+      display: inline-flex; align-items: center; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.04em; padding: 2px 7px; border-radius: 999px;
+      background: var(--brand-soft); color: var(--brand); text-transform: uppercase;
     }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
+    .header-actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .root-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      max-width: 200px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 12px;
-      min-height: 38px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink);
+      display: inline-flex; align-items: center; gap: 6px; max-width: 200px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 12px; min-height: 38px; font-size: 13px; font-weight: 600; color: var(--ink);
     }
-    .root-pill span {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    .root-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .root-pill svg { width: 14px; height: 14px; flex: none; color: var(--muted); }
     .icon-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      display: grid;
-      place-items: center;
-      flex: none;
+      width: 38px; height: 38px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+      display: grid; place-items: center; flex: none;
       transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
     }
-    .icon-btn:hover { border-color: var(--brand); }
     .icon-btn:active { transform: scale(0.95); }
     .icon-btn svg { width: 17px; height: 17px; }
     .icon-btn.spinning svg { animation: spin 0.9s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    #root-form {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding-bottom: 12px;
+    @media (hover: hover) {
+      .icon-btn:hover, .btn:hover:not(:disabled), .pile:hover,
+      .radar-card:hover, .cat-card:hover, .root-pill:hover { border-color: var(--brand); }
+      .crumbs button:hover { background: var(--brand-soft); }
+      .info-btn:hover { background: var(--subtle); color: var(--brand); }
     }
+
+    #root-form { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
     #root-input {
-      flex: 1 1 200px;
-      min-width: 0;
-      min-height: 42px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 8px 12px;
-      font-size: 14px;
+      flex: 1 1 200px; min-width: 0; min-height: 42px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px 12px; font-size: 14px;
     }
 
-    /* Main Content */
-    main {
-      padding-top: 8px;
-      padding-bottom: calc(var(--nav-h) + var(--safe-b) + 28px);
-      outline: none;
-    }
-    body.has-bar main {
-      padding-bottom: calc(var(--nav-h) + var(--safe-b) + 104px);
-    }
+    main { padding-top: 8px; padding-bottom: calc(var(--nav-h) + var(--safe-b) + 28px); outline: none; }
+    body.has-bar main { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 108px); }
 
-    .view-head {
-      margin: 4px 0 14px;
-    }
-    h2 {
-      margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-    }
-    .lead {
-      margin: 3px 0 0;
-      color: var(--muted);
-      font-size: 14px;
-    }
+    .view-head { margin: 4px 0 12px; }
+    h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.025em; }
+    .lead { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
     .section-title {
-      margin: 22px 0 10px;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      margin: 22px 0 10px; font-size: 12.5px; font-weight: 700;
+      letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
+      display: flex; align-items: center; justify-content: space-between;
     }
 
-    /* Buttons */
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--ink);
-      min-height: 42px;
-      padding: 8px 16px;
-      font-size: 14px;
-      font-weight: 600;
-      white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+      color: var(--ink); min-height: 40px; padding: 7px 14px;
+      font-size: 13.5px; font-weight: 600; white-space: nowrap;
       transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
     }
     .btn:active { transform: scale(0.97); }
-    .btn:hover:not(:disabled) { border-color: var(--brand); }
-    .btn.primary {
-      background: var(--brand);
-      color: var(--on-brand);
-      border-color: transparent;
-    }
-    .btn.action {
-      background: var(--action);
-      color: var(--on-action);
-      border-color: transparent;
-    }
-    .btn.danger {
-      background: var(--danger);
-      color: #FFFFFF;
-      border-color: transparent;
-    }
-    .btn.quiet {
-      background: transparent;
-      border-color: transparent;
-      color: var(--brand);
-      padding-left: 10px;
-      padding-right: 10px;
-    }
-    .btn.sm {
-      min-height: 36px;
-      padding: 5px 12px;
-      font-size: 13px;
-    }
-    .btn svg { width: 16px; height: 16px; flex: none; }
+    .btn.primary { background: var(--brand); color: var(--on-brand); border-color: transparent; }
+    .btn.action { background: var(--action); color: var(--on-action); border-color: transparent; }
+    .btn.danger { background: var(--danger); color: #FFFFFF; border-color: transparent; }
+    .btn.quiet { background: transparent; border-color: transparent; color: var(--brand); padding: 6px 10px; }
+    .btn.sm { min-height: 36px; padding: 5px 11px; font-size: 12.5px; }
+    .btn svg { width: 15px; height: 15px; flex: none; }
 
-    /* Alerts & Banners */
     .alert {
-      background: var(--danger-soft);
-      color: var(--danger);
-      border-radius: var(--radius-md);
-      padding: 12px 14px;
-      font-size: 14px;
-      font-weight: 500;
-      margin: 0 0 12px;
+      background: var(--danger-soft); color: var(--danger);
+      border-radius: var(--radius-md); padding: 12px 14px;
+      font-size: 14px; font-weight: 500; margin: 0 0 12px;
     }
     .sample-banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
       background: var(--brand-soft);
       border: 1px solid color-mix(in srgb, var(--brand) 24%, transparent);
-      border-radius: var(--radius-md);
-      padding: 12px 14px;
-      margin: 0 0 14px;
+      border-radius: var(--radius-md); padding: 12px 14px; margin: 0 0 12px;
     }
     .sample-banner strong { display: block; font-size: 14px; }
-    .sample-banner span { display: block; font-size: 13px; color: var(--muted); }
+    .sample-banner span { display: block; font-size: 12.5px; color: var(--muted); }
 
-    /* Cards */
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-card);
-      padding: 16px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 16px;
     }
 
     /* Storage Hero */
-    .hero-top {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .hero-figure {
-      font-size: 30px;
-      font-weight: 700;
-      letter-spacing: -0.035em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.15;
-    }
-    .hero-sub {
-      color: var(--muted);
-      font-size: 13px;
-      margin-top: 2px;
-    }
+    .hero-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .hero-figure { font-size: 30px; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .hero-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
     .reclaimed-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      background: var(--brand-soft);
-      color: var(--brand);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-variant-numeric: tabular-nums;
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--brand-soft); color: var(--brand);
+      font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; font-variant-numeric: tabular-nums;
     }
     .bar-track {
-      display: flex;
-      height: 10px;
-      border-radius: 999px;
-      overflow: hidden;
-      background: var(--subtle);
-      margin: 14px 0 10px;
-      gap: 2px;
+      display: flex; height: 10px; border-radius: 999px; overflow: hidden;
+      background: var(--subtle); margin: 14px 0 10px; gap: 2px;
     }
-    .bar-seg {
-      height: 100%;
-      min-width: 4px;
-      transition: width 320ms ease;
-    }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 14px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-variant-numeric: tabular-nums;
-    }
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 999px;
-      flex: none;
-    }
+    .bar-seg { height: 100%; min-width: 4px; transition: width 320ms ease; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 12px; color: var(--muted); }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+    .dot { width: 8px; height: 8px; border-radius: 999px; flex: none; }
     .hero-foot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--muted);
-      flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--muted); flex-wrap: wrap;
     }
 
-    /* Piles */
-    .pile-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    /* Smart Cleanup Hero */
+    .smart-hero {
+      margin-top: 12px; background: var(--brand-soft);
+      border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
+      border-radius: var(--radius-md); padding: 16px; display: flex; flex-direction: column; gap: 10px;
     }
-    .pile {
-      display: grid;
-      grid-template-columns: 40px minmax(0, 1fr) auto 16px;
-      align-items: center;
-      gap: 12px;
-      width: 100%;
-      text-align: left;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-card);
-      padding: 14px 16px;
+    .smart-kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--brand); margin-bottom: 2px; }
+    .smart-figure { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .smart-desc { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .smart-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Radar */
+    .radar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (min-width: 560px) { .radar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .radar-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+      padding: 13px; text-align: left; display: flex; flex-direction: column; gap: 6px;
       transition: border-color 150ms ease, transform 120ms ease;
     }
-    .pile:hover { border-color: var(--brand); }
-    .pile:active { transform: scale(0.99); }
-    .pile-ico {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      background: var(--brand-soft);
-      color: var(--brand);
+    .radar-card:active { transform: scale(0.98); }
+    .radar-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .radar-bytes { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .radar-title { font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+    .radar-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .radar-thumbs { display: flex; gap: 4px; margin-top: 2px; }
+    .radar-thumbs img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; background: var(--subtle); border: 1px solid var(--border); }
+
+    /* Badges */
+    .rvi-pill {
+      display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700;
+      padding: 2px 6px; border-radius: 999px; font-variant-numeric: tabular-nums; flex: none;
     }
+    .rvi-pill.high { background: var(--brand-soft); color: var(--brand); }
+    .rvi-pill.med { background: var(--warn-soft); color: var(--warn); }
+    .rvi-pill.low { background: var(--subtle); color: var(--muted); }
+    .ext-tag {
+      display: inline-flex; align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.02em;
+      padding: 1px 5px; border-radius: 5px;
+      background: var(--subtle); color: var(--ink);
+      border: 1px solid var(--border); flex: none; text-transform: uppercase;
+    }
+
+    /* Piles & Categories */
+    .pile-list { display: flex; flex-direction: column; gap: 10px; }
+    .pile {
+      display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 14px;
+      align-items: center; gap: 12px; width: 100%; text-align: left;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 13px 15px;
+    }
+    .pile:active { transform: scale(0.99); }
+    .pile-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); }
     .pile-ico.warn { background: var(--warn-soft); color: var(--warn); }
     .pile-ico.action { background: color-mix(in srgb, var(--action) 12%, var(--surface)); color: var(--action); }
     .pile-ico svg { width: 20px; height: 20px; }
-    .pile-name {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 700;
-      font-size: 15px;
-    }
-    .pile-rule {
-      display: block;
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-    .pile-stats {
-      text-align: right;
-    }
-    .pile-bytes {
-      display: block;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.2;
-    }
-    .pile-count {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .chev {
-      width: 8px;
-      height: 8px;
-      border-right: 2px solid var(--muted);
-      border-top: 2px solid var(--muted);
-      transform: rotate(45deg);
-      justify-self: center;
-    }
+    .pile-name { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; }
+    .pile-rule { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .pile-stats { text-align: right; }
+    .pile-bytes { display: block; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .pile-count { display: block; font-size: 12px; color: var(--muted); }
+    .chev { width: 7px; height: 7px; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); justify-self: center; }
 
-    /* Categories Grid */
-    .cat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-    @media (min-width: 560px) {
-      .cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    }
+    .cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (min-width: 560px) { .cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     .cat-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 13px;
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      transition: border-color 150ms ease, transform 120ms ease;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 13px; text-align: left;
+      display: flex; flex-direction: column; gap: 5px;
     }
-    .cat-card:hover { border-color: var(--brand); }
-    .cat-card:active { transform: scale(0.98); }
-    .cat-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .cat-dot-ico {
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
-      display: grid;
-      place-items: center;
-      background: var(--subtle);
-    }
+    .cat-top { display: flex; align-items: center; justify-content: space-between; }
+    .cat-dot-ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--subtle); }
     .cat-dot-ico svg { width: 16px; height: 16px; }
     .cat-label { font-size: 13px; font-weight: 600; color: var(--muted); }
     .cat-bytes { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
     .cat-count { font-size: 11.5px; color: var(--muted); }
 
-    /* Controls Toolbar */
+    /* Universal Toolbar & Chips */
     .back-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: none;
-      border: none;
-      padding: 6px 0;
-      min-height: 38px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--brand);
+      display: inline-flex; align-items: center; gap: 6px; background: none; border: none;
+      padding: 6px 0; min-height: 36px; font-size: 14px; font-weight: 600; color: var(--brand);
     }
     .back-link svg { width: 16px; height: 16px; }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin: 12px 0;
-    }
-    .search-box {
-      flex: 1 1 180px;
-      position: relative;
-      min-width: 0;
-    }
-    .search-box svg {
-      position: absolute;
-      left: 11px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 15px;
-      height: 15px;
-      color: var(--muted);
-      pointer-events: none;
-    }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 8px; }
+    .search-box { flex: 1 1 160px; position: relative; min-width: 0; }
+    .search-box svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
     .search-box input {
-      width: 100%;
-      min-height: 40px;
-      padding: 7px 12px 7px 34px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 14px;
+      width: 100%; min-height: 38px; padding: 6px 12px 6px 34px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 13.5px;
     }
     .select-pill {
-      min-height: 40px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 13px;
-      font-weight: 600;
+      min-height: 38px; padding: 5px 11px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); font-size: 12.5px; font-weight: 600;
     }
-    .chips {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding: 2px 0 6px;
-      scrollbar-width: none;
-    }
+    .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
     .chip {
-      flex: none;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 12.5px;
-      font-weight: 600;
-      min-height: 32px;
+      flex: none; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 600; min-height: 30px;
+      font-variant-numeric: tabular-nums;
     }
-    .chip[aria-pressed="true"] {
-      background: var(--brand);
-      color: var(--on-brand);
-      border-color: transparent;
-    }
+    .chip[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: transparent; }
 
-    /* Breadcrumbs */
-    .crumbs {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 2px;
-      margin: 2px 0 6px;
-    }
-    .crumbs button {
-      background: none;
-      border: none;
-      padding: 4px 6px;
-      min-height: 34px;
-      color: var(--brand);
-      font-size: 13.5px;
-      font-weight: 600;
-      border-radius: 6px;
-    }
-    .crumbs button:hover { background: var(--brand-soft); }
+    .crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 2px 0 6px; }
+    .crumbs button { background: none; border: none; padding: 4px 6px; min-height: 34px; color: var(--brand); font-size: 13.5px; font-weight: 600; border-radius: 6px; }
     .crumbs .sep { color: var(--muted); font-size: 13px; }
 
-    /* File Rows */
+    /* Rows with lazy content-visibility */
     .list {
-      display: flex;
-      flex-direction: column;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      overflow: hidden;
+      display: flex; flex-direction: column;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); overflow: hidden;
     }
     .row {
       position: relative;
-      display: grid;
-      grid-template-columns: 38px minmax(0, 1fr) auto 36px;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 8px 6px 4px;
-      min-height: 60px;
+      display: grid; grid-template-columns: 36px 46px minmax(0, 1fr) auto 34px;
+      align-items: center; gap: 6px; padding: 8px 6px 8px 2px; min-height: 66px;
       border-bottom: 1px solid var(--border);
-      transition: background 120ms ease;
+      content-visibility: auto; contain-intrinsic-size: auto 74px;
     }
     .row:last-child { border-bottom: none; }
-    .row[aria-selected="true"] {
-      background: color-mix(in srgb, var(--brand) 10%, var(--surface));
-    }
+    .row[aria-selected="true"] { background: color-mix(in srgb, var(--brand) 10%, var(--surface)); }
     .row-fill {
-      position: absolute;
-      left: 0;
-      bottom: 0;
-      height: 2.5px;
-      background: color-mix(in srgb, var(--brand) 40%, transparent);
-      pointer-events: none;
-      border-radius: 0 2px 0 0;
+      position: absolute; left: 0; bottom: 0; height: 2.5px;
+      background: color-mix(in srgb, var(--brand) 38%, transparent); pointer-events: none;
     }
-    .check {
-      display: grid;
-      place-items: center;
-      width: 38px;
-      height: 44px;
-      cursor: pointer;
+    .check { display: grid; place-items: center; width: 36px; height: 44px; cursor: pointer; }
+    .check input { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+    .row-thumb {
+      position: relative; width: 44px; height: 44px; padding: 0; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--subtle); overflow: hidden;
+      display: grid; place-items: center; flex: none;
     }
-    .check input {
-      width: 18px;
-      height: 18px;
-      margin: 0;
-      cursor: pointer;
+    .row-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .row-thumb .play-dot {
+      position: absolute; inset: 0; margin: auto; width: 20px; height: 20px;
+      border-radius: 999px; background: rgba(0, 0, 0, 0.58); color: #FFFFFF;
+      display: grid; place-items: center; pointer-events: none;
     }
+    .row-thumb .play-dot svg { width: 11px; height: 11px; margin-left: 1px; }
     .row-main {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      background: none;
-      border: none;
-      text-align: left;
-      padding: 6px 2px;
-      min-height: 44px;
+      display: flex; flex-direction: column; justify-content: center; min-width: 0;
+      background: none; border: none; text-align: left; padding: 2px; min-height: 44px;
     }
-    .row-ico {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--subtle);
-      display: grid;
-      place-items: center;
-      flex: none;
-    }
-    .row-ico svg { width: 17px; height: 17px; }
-    .row-text { min-width: 0; flex: 1; }
-    .row-name {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-weight: 600;
-      font-size: 14px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .row-name > span:first-child {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .lock-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: var(--brand-soft);
-      color: var(--brand);
-      flex: none;
-    }
-    .row-meta {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      margin-top: 1px;
-    }
-    .row-size {
-      font-size: 13.5px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      padding-left: 4px;
-    }
-    .info-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 999px;
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      display: grid;
-      place-items: center;
-    }
-    .info-btn:hover { background: var(--subtle); color: var(--brand); }
+    .row-name { display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 13.5px; overflow: hidden; white-space: nowrap; }
+    .row-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lock-tag, .copy-badge { display: inline-flex; align-items: center; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; flex: none; }
+    .lock-tag, .copy-badge.keep { background: var(--brand-soft); color: var(--brand); }
+    .copy-badge.extra { background: var(--subtle); color: var(--muted); }
+    .row-meta-line { display: flex; align-items: center; gap: 5px; margin-top: 2px; min-width: 0; }
+    .row-meta { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-insight { display: block; font-size: 11.5px; color: var(--brand); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+    .row-size { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .info-btn { width: 34px; height: 34px; border-radius: 999px; border: none; background: transparent; color: var(--muted); display: grid; place-items: center; }
     .info-btn svg { width: 17px; height: 17px; }
+
+    /* Sentinel */
+    .sentinel { display: flex; justify-content: center; padding: 14px 0 4px; }
 
     /* Duplicates */
     .dupe-group {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      overflow: hidden;
-      margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); overflow: hidden; margin-bottom: 12px;
+      content-visibility: auto; contain-intrinsic-size: auto 180px;
     }
-    .dupe-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 14px;
-      background: var(--subtle);
-      font-size: 13px;
-      font-weight: 600;
-    }
+    .dupe-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; background: var(--subtle); font-size: 13px; font-weight: 600; }
     .dupe-waste { color: var(--action); font-variant-numeric: tabular-nums; font-weight: 700; }
-    .copy-badge {
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 999px;
-      background: var(--subtle);
-      color: var(--muted);
-      flex: none;
-    }
-    .copy-badge.keep { background: var(--brand-soft); color: var(--brand); }
 
     /* Settings */
     .settings-stack { display: flex; flex-direction: column; gap: 12px; }
-    .setting-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-    }
+    .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
     .setting-row:last-child { border-bottom: none; padding-bottom: 0; }
     .setting-row:first-child { padding-top: 0; }
     .setting-title { font-weight: 600; font-size: 14px; }
     .setting-desc { font-size: 12.5px; color: var(--muted); }
-    .rule-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin: 12px 0;
-    }
+    .rule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .field input {
-      min-height: 40px;
-      padding: 6px 10px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--bg);
-      font-size: 14px;
-      font-variant-numeric: tabular-nums;
-    }
-    .segmented {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      background: var(--subtle);
-      padding: 4px;
-      border-radius: 999px;
-      gap: 4px;
-      margin-top: 10px;
-    }
-    .segmented button {
-      border: none;
-      background: transparent;
-      border-radius: 999px;
-      padding: 7px 10px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--muted);
-      min-height: 36px;
-    }
-    .segmented button[aria-pressed="true"] {
-      background: var(--surface);
-      color: var(--ink);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    }
-
-    /* Pro Card */
-    .pro-card {
-      background: var(--brand-soft);
-      border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
-    }
+    .field input { min-height: 40px; padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); font-size: 14px; font-variant-numeric: tabular-nums; }
+    .segmented { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--subtle); padding: 4px; border-radius: 999px; gap: 4px; margin-top: 10px; }
+    .segmented button { border: none; background: transparent; border-radius: 999px; padding: 7px 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); min-height: 36px; }
+    .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+    .pro-card { background: var(--brand-soft); border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent); }
     .pro-title { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
     .pro-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
-    /* Empty & Hints */
     .empty-state {
-      text-align: center;
-      padding: 36px 20px;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px dashed var(--border);
-      border-radius: var(--radius-md);
+      text-align: center; padding: 34px 20px; color: var(--muted);
+      background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-md);
     }
     .empty-state strong { display: block; color: var(--ink); margin-bottom: 4px; font-size: 15px; }
-    .hint {
-      margin: 14px 0 0;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
+    .hint { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); }
     body.is-touch .desktop-hint { display: none; }
 
     /* Floating Selection Bar */
-    #bar {
-      position: fixed;
-      left: 12px;
-      right: 12px;
-      bottom: calc(var(--nav-h) + var(--safe-b) + 10px);
-      z-index: 30;
-      display: flex;
-      justify-content: center;
-      pointer-events: none;
-    }
+    #bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--nav-h) + var(--safe-b) + 10px); z-index: 30; display: flex; justify-content: center; pointer-events: none; }
     .bar-inner {
-      pointer-events: auto;
-      width: min(728px, 100%);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 8px 10px 8px 14px;
-      box-shadow: var(--shadow-float);
+      pointer-events: auto; width: min(728px, 100%);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 8px 10px 8px 14px; box-shadow: var(--shadow-float);
     }
-    .bar-label {
-      margin: 0;
-      font-size: 13.5px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      min-width: 0;
-      white-space: nowrap;
-    }
+    .bar-label { margin: 0; font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 0; white-space: nowrap; }
     .bar-actions { display: flex; align-items: center; gap: 6px; flex: none; }
     @media (max-width: 460px) {
-      .bar-inner {
-        flex-wrap: wrap;
-        gap: 6px 10px;
-        padding: 10px 12px;
-      }
-      .bar-actions {
-        margin-left: auto;
-      }
+      .bar-inner { flex-wrap: wrap; gap: 6px 10px; padding: 10px 12px; }
+      .bar-actions { margin-left: auto; }
     }
 
     /* Bottom Navigation */
     nav.bottom-nav {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 25;
-      background: color-mix(in srgb, var(--surface) 95%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
-      padding-bottom: var(--safe-b);
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+      background: color-mix(in srgb, var(--surface) 96%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border); padding-bottom: var(--safe-b);
     }
-    .nav-inner {
-      width: min(760px, 100%);
-      margin: 0 auto;
-      height: var(--nav-h);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      padding: 0 8px;
-    }
-    .nav-btn {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 6px 4px;
-      border-radius: var(--radius-sm);
-    }
-    .nav-btn svg { width: 21px; height: 21px; }
+    .nav-inner { width: min(760px, 100%); margin: 0 auto; height: var(--nav-h); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 6px; }
+    .nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: none; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 4px 2px; }
+    .nav-ico { position: relative; width: 56px; height: 32px; border-radius: 999px; display: grid; place-items: center; transition: background 180ms ease; }
+    .nav-ico svg { width: 20px; height: 20px; }
     .nav-btn[aria-current="page"] { color: var(--brand); }
-    .nav-btn[aria-current="page"]::before {
-      content: "";
-      position: absolute;
-      top: 4px;
-      width: 44px;
-      height: 28px;
-      border-radius: 999px;
-      background: var(--brand-soft);
-      z-index: -1;
-    }
+    .nav-btn[aria-current="page"] .nav-ico { background: var(--brand-soft); }
     .nav-badge {
-      position: absolute;
-      top: 6px;
-      left: calc(50% + 6px);
-      min-width: 17px;
-      height: 17px;
-      padding: 0 4px;
-      border-radius: 999px;
-      background: var(--action);
-      color: var(--on-action);
-      font-size: 10px;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      font-variant-numeric: tabular-nums;
+      position: absolute; top: -2px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 999px; background: var(--action); color: var(--on-action);
+      font-size: 10px; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums;
     }
 
-    /* Native Dialogs (modern-web-guidance) */
+    /* Dialogs */
     dialog {
-      width: min(460px, calc(100% - 24px));
-      max-height: calc(100dvh - 36px);
-      padding: 0;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      background: var(--surface);
-      color: var(--ink);
-      box-shadow: var(--shadow-float);
-      overflow: auto;
+      width: min(460px, calc(100% - 20px)); max-height: calc(100dvh - 30px); padding: 0;
+      border: 1px solid var(--border); border-radius: var(--radius-lg);
+      background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float); overflow: auto;
     }
-    dialog:modal {
-      overscroll-behavior: contain;
-    }
-    dialog::backdrop {
-      background: rgba(6, 15, 14, 0.54);
-      backdrop-filter: blur(3px);
-      overflow: hidden;
-      overscroll-behavior: contain;
-    }
-    .dialog-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 18px 18px 10px;
-    }
-    .dialog-head h2, .dialog-head h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      word-break: break-word;
-    }
-    .dialog-body {
-      padding: 0 18px 16px;
-    }
-    .dialog-foot {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 8px;
-      padding: 12px 18px 16px;
-      border-top: 1px solid var(--border);
-    }
-    .preview-box {
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      border-radius: var(--radius-md);
-      background: var(--subtle);
-      overflow: hidden;
-      display: grid;
-      place-items: center;
-      margin-bottom: 14px;
-    }
-    .preview-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-    .meta-grid {
-      display: grid;
-      grid-template-columns: 105px minmax(0, 1fr);
-      gap: 7px 12px;
-      font-size: 13.5px;
-      margin: 0 0 14px;
-    }
-    .meta-grid dt { color: var(--muted); font-weight: 500; }
-    .meta-grid dd { margin: 0; font-weight: 600; word-break: break-word; }
-    .inspector-actions {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
+    dialog:modal { overscroll-behavior: contain; }
+    dialog::backdrop { background: rgba(6, 15, 14, 0.62); backdrop-filter: blur(4px); overflow: hidden; overscroll-behavior: contain; }
+    .dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 10px; }
+    .dialog-head h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; word-break: break-word; }
+    .dialog-body { padding: 0 16px 16px; }
+    .dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
 
-    /* Pricing cards in Pro dialog */
+    /* Inspector Preview & Full Path Box */
+    .badge-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .preview-box { width: 100%; aspect-ratio: 16 / 10; border-radius: var(--radius-md); background: #08100F; overflow: hidden; display: grid; place-items: center; margin-bottom: 12px; }
+    .preview-box img, .preview-box video { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .audio-box { width: 100%; border-radius: var(--radius-md); background: var(--subtle); padding: 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .audio-box audio { width: 100%; }
+    .file-card-preview { width: 100%; border-radius: var(--radius-md); background: var(--subtle); padding: 24px 16px; margin-bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+    .file-card-preview .big-ico { width: 52px; height: 52px; border-radius: 14px; background: var(--surface); display: grid; place-items: center; border: 1px solid var(--border); }
+    .insight-banner { display: flex; align-items: flex-start; gap: 8px; background: var(--brand-soft); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+    .path-box {
+      background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .path-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .path-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; line-height: 1.45; }
+    .path-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .meta-grid { display: grid; grid-template-columns: 98px minmax(0, 1fr); gap: 6px 10px; font-size: 12.5px; margin: 0 0 14px; }
+    .meta-grid dt { color: var(--muted); font-weight: 500; }
+    .meta-grid dd { margin: 0; font-weight: 600; word-break: break-word; font-variant-numeric: tabular-nums; }
+    .inspector-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+    /* Quick Review */
+    .review-prog-wrap { height: 5px; background: var(--subtle); border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+    .review-prog-bar { height: 100%; background: var(--brand); transition: width 220ms ease; }
+    .review-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+    .review-actions { display: grid; grid-template-columns: 1fr 0.8fr 1.2fr; gap: 8px; margin-top: 12px; }
+    .review-actions .btn { padding-left: 8px; padding-right: 8px; font-size: 13px; }
+
+    /* Pricing */
     .plan-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
-    .plan-card {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      width: 100%;
-      text-align: left;
-      padding: 14px;
-      border-radius: var(--radius-md);
-      border: 1.5px solid var(--border);
-      background: var(--bg);
-      transition: border-color 150ms ease;
-    }
-    .plan-card.recommended {
-      border-color: var(--brand);
-      background: var(--brand-soft);
-    }
+    .plan-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 14px; border-radius: var(--radius-md); border: 1.5px solid var(--border); background: var(--bg); }
+    .plan-card.recommended { border-color: var(--brand); background: var(--brand-soft); }
     .plan-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
     .plan-sub { font-size: 12.5px; color: var(--muted); }
-    .plan-price { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .perk-list {
-      margin: 10px 0 0;
-      padding: 0;
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      font-size: 13.5px;
-    }
+    .plan-price { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .perk-list { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; }
     .perk-list li { display: flex; align-items: center; gap: 8px; }
     .perk-list svg { width: 16px; height: 16px; color: var(--brand); flex: none; }
 
-    /* Popover Toast (modern-web-guidance) */
-    .toast-region {
-      position: fixed;
-      inset: auto 0 calc(var(--nav-h) + var(--safe-b) + 14px) 0;
-      pointer-events: none;
-      z-index: 60;
-      display: flex;
-      justify-content: center;
-      padding: 0 14px;
-    }
-    body.has-bar .toast-region {
-      bottom: calc(var(--nav-h) + var(--safe-b) + 84px);
-    }
+    /* Toast */
     #toast[popover] {
-      position: fixed;
-      inset: auto auto calc(var(--nav-h) + var(--safe-b) + 14px) 50%;
-      transform: translateX(-50%);
-      margin: 0;
-      padding: 8px 10px 8px 14px;
+      position: fixed; inset: auto auto calc(var(--nav-h) + var(--safe-b) + 14px) 50%;
+      transform: translateX(-50%); margin: 0; padding: 8px 10px 8px 14px;
       border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
-      border-radius: 999px;
-      background: var(--ink);
-      color: var(--bg);
-      box-shadow: var(--shadow-float);
-      max-width: calc(100% - 24px);
-      display: none;
-      align-items: center;
-      gap: 8px;
-      font-size: 13.5px;
-      font-weight: 600;
-      pointer-events: auto;
+      border-radius: 999px; background: var(--ink); color: var(--bg);
+      box-shadow: var(--shadow-float); max-width: calc(100% - 24px);
+      display: none; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600;
     }
-    body.has-bar #toast[popover] {
-      bottom: calc(var(--nav-h) + var(--safe-b) + 84px);
-    }
-    #toast[popover]:is(:popover-open, .\:popover-open),
-    #toast.fallback-open {
-      display: flex;
-    }
-    #toast button {
-      border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
-      background: transparent;
-      color: var(--bg);
-      border-radius: 999px;
-      min-height: 30px;
-      padding: 3px 10px;
-      font-size: 12.5px;
-      font-weight: 700;
-    }
-    #toast button.dismiss {
-      border: none;
-      padding: 3px 6px;
-      min-width: 28px;
-      opacity: 0.85;
-    }
+    body.has-bar #toast[popover] { bottom: calc(var(--nav-h) + var(--safe-b) + 90px); }
+    #toast[popover]:is(:popover-open, .\:popover-open), #toast.fallback-open { display: flex; }
+    #toast button { border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); background: transparent; color: var(--bg); border-radius: 999px; min-height: 30px; padding: 3px 10px; font-size: 12.5px; font-weight: 700; }
+    #toast button.dismiss { border: none; padding: 3px 6px; min-width: 28px; opacity: 0.85; }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition: none !important;
-        animation: none !important;
-      }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
@@ -1356,26 +626,33 @@
   <nav class="bottom-nav" aria-label="Primary">
     <div class="nav-inner">
       <button type="button" class="nav-btn" data-act="nav" data-to="cleanup">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.7 1.8L21.5 19.5l-1.8.7L19 22l-.7-1.8L16.5 19.5l1.8-.7z"/></svg>
+        <span class="nav-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.7 1.8L21.5 19.5l-1.8.7L19 22l-.7-1.8L16.5 19.5l1.8-.7z"/></svg>
+        </span>
         <span>Cleanup</span>
       </button>
       <button type="button" class="nav-btn" data-act="nav" data-to="files">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>
+        <span class="nav-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>
+        </span>
         <span>Files</span>
       </button>
       <button type="button" class="nav-btn" data-act="nav" data-to="trash" id="nav-trash">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
+        <span class="nav-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>
+          <span class="nav-badge" id="trash-badge" hidden>0</span>
+        </span>
         <span>Trash</span>
-        <span class="nav-badge" id="trash-badge" hidden>0</span>
       </button>
       <button type="button" class="nav-btn" data-act="nav" data-to="settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="nav-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </span>
         <span>Settings</span>
       </button>
     </div>
   </nav>
 
-  <!-- File Inspector Modal -->
   <dialog id="inspector-dialog" closedby="any" aria-labelledby="inspector-title">
     <div class="dialog-head">
       <h1 id="inspector-title">File details</h1>
@@ -1386,21 +663,25 @@
     <div class="dialog-body" id="inspector-body"></div>
   </dialog>
 
-  <!-- Permanent Delete Confirmation Modal -->
-  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <dialog id="review-dialog" closedby="any" aria-labelledby="review-title">
     <div class="dialog-head">
-      <h1 id="confirm-title">Delete forever?</h1>
+      <h1 id="review-title">Quick Review</h1>
+      <button type="button" class="icon-btn" data-act="close-review" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div class="dialog-body">
-      <p id="confirm-text" class="lead" style="margin:0"></p>
-    </div>
+    <div class="dialog-body" id="review-body"></div>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <div class="dialog-head"><h1 id="confirm-title">Delete forever?</h1></div>
+    <div class="dialog-body"><p id="confirm-text" class="lead" style="margin:0"></p></div>
     <form method="dialog" class="dialog-foot">
       <button type="submit" value="cancel" class="btn" autofocus>Cancel</button>
       <button type="submit" value="confirm" class="btn danger">Delete forever</button>
     </form>
   </dialog>
 
-  <!-- Kept Pro Modal -->
   <dialog id="pro-dialog" closedby="any" aria-labelledby="pro-title">
     <div class="dialog-head">
       <h1 id="pro-title">Kept Pro</h1>
@@ -1411,7 +692,6 @@
     <div class="dialog-body" id="pro-body"></div>
   </dialog>
 
-  <!-- Accessible Toast Notification -->
   <div role="region" aria-label="Notifications">
     <div id="toast" popover="manual">
       <span id="toast-text"></span>
@@ -1430,16 +710,10 @@
     }
 
     const CAT_COLORS = {
-      video: "var(--cat-video)",
-      image: "var(--cat-image)",
-      installer: "var(--cat-installer)",
-      archive: "var(--cat-archive)",
-      document: "var(--cat-document)",
-      bundle: "var(--cat-bundle)",
-      audio: "var(--cat-audio)",
-      other: "var(--cat-other)",
+      video: "var(--cat-video)", image: "var(--cat-image)", installer: "var(--cat-installer)",
+      archive: "var(--cat-archive)", document: "var(--cat-document)", bundle: "var(--cat-bundle)",
+      audio: "var(--cat-audio)", other: "var(--cat-other)",
     };
-
     const CAT_ICONS = {
       video: '<rect x="3" y="6" width="14" height="12" rx="2"/><path d="m17 10 4-2v8l-4-2z"/>',
       image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/>',
@@ -1453,8 +727,10 @@
 
     const FREE_PROTECT_LIMIT = 3;
     const FREE_DUPE_GROUPS = 2;
+    const FREE_REVIEW_LIMIT = 10;
 
     let status = null;
+    let smartSummary = null;
     let view = { kind: "cleanup" };
     let payload = null;
     let configData = null;
@@ -1466,29 +742,30 @@
     let message = null;
     let poll = null;
     let searchTerm = "";
-    let sortMode = "default";
-    let fileSort = "size";
+    let searchDebounce = null;
+    let sortMode = "recommended";
+    let fileSort = "size_desc";
+    let dupeSort = "wasted_desc";
+    let trashSort = "newest";
     let typeFilter = "all";
+    let extFilter = "all";
+    let pager = { offset: 0, limit: 60, hasMore: false, loading: false, total: 0 };
+    let sentinelObs = null;
     let pendingConfirm = null;
     let toastTimer = null;
     let inspectorPath = null;
+    let reviewState = null;
     let proState = loadProState();
 
     function loadProState() {
       if (bridge && bridge.getProStatus) {
-        try {
-          return JSON.parse(bridge.getProStatus());
-        } catch (_) {}
+        try { return JSON.parse(bridge.getProStatus()); } catch (_) {}
       }
       let preview = false;
       try { preview = localStorage.getItem("kept-pro-preview") === "1"; } catch (_) {}
       return {
-        isPro: preview,
-        source: preview ? "preview" : "free",
-        billingReady: false,
-        lifetimePrice: "₹249 / $4.99",
-        yearlyPrice: "₹149 / $1.99",
-        canPreviewPro: true,
+        isPro: preview, source: preview ? "preview" : "free", billingReady: false,
+        lifetimePrice: "₹249 / $4.99", yearlyPrice: "₹149 / $1.99", canPreviewPro: true,
       };
     }
 
@@ -1496,8 +773,7 @@
       proState = loadProState();
       paintProBadge();
       renderMain();
-      const proDialog = document.getElementById("pro-dialog");
-      if (proDialog.open) fillProDialog();
+      if (document.getElementById("pro-dialog").open) fillProDialog();
     };
 
     function effectiveIsDark() {
@@ -1536,22 +812,12 @@
       syncNativeTheme();
       if (view.kind === "settings") renderMain();
     });
-    window.addEventListener("storage", (e) => {
-      if (e.key === "color-scheme") {
-        const meta = document.querySelector('meta[name="color-scheme"]');
-        meta.content = (e.newValue === "light" || e.newValue === "dark") ? e.newValue : "light dark";
-        syncNativeTheme();
-        if (view.kind === "settings") renderMain();
-      }
-    });
     syncNativeTheme();
 
-    // Scroll border on sticky header
     window.addEventListener("scroll", () => {
       document.getElementById("app-header").classList.toggle("scrolled", window.scrollY > 8);
     }, { passive: true });
 
-    // Light-dismiss fallback for <dialog closedby="any"> where unsupported
     if (!("closedBy" in HTMLDialogElement.prototype)) {
       const outside = (e, dialog) => {
         const r = dialog.getBoundingClientRect();
@@ -1566,9 +832,23 @@
       }
     }
 
-    // Back button hook for Android
+    function stopMediaInside(container) {
+      if (!container) return;
+      container.querySelectorAll("video, audio").forEach((el) => {
+        try { el.pause(); el.removeAttribute("src"); el.load(); } catch (_) {}
+      });
+    }
+
+    document.getElementById("inspector-dialog").addEventListener("close", () => {
+      stopMediaInside(document.getElementById("inspector-body"));
+    });
+    document.getElementById("review-dialog").addEventListener("close", () => {
+      stopMediaInside(document.getElementById("review-body"));
+      reviewState = null;
+    });
+
     window.__keptBack = function () {
-      for (const id of ["inspector-dialog", "confirm-dialog", "pro-dialog"]) {
+      for (const id of ["inspector-dialog", "review-dialog", "confirm-dialog", "pro-dialog"]) {
         const d = document.getElementById(id);
         if (d && d.open) { d.close(); return true; }
       }
@@ -1626,16 +906,49 @@
       n = Number(n) || 0;
       const units = ["B", "KB", "MB", "GB", "TB"];
       if (n < 1024) return n + " B";
-      let value = n;
-      let unit = 0;
-      while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit += 1;
-      }
+      let value = n; let unit = 0;
+      while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
       const text = value >= 10 || Math.abs(value - Math.round(value)) < 0.05
-        ? String(Math.round(value))
-        : value.toFixed(1);
+        ? String(Math.round(value)) : value.toFixed(1);
       return text + " " + units[unit];
+    }
+
+    function formatExactDate(epochSecs) {
+      if (!epochSecs) return "Unknown";
+      try {
+        return new Date(Number(epochSecs) * 1000).toLocaleString(undefined, {
+          year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+        });
+      } catch (_) {
+        return "Unknown";
+      }
+    }
+
+    function middleTruncatePath(p, maxLen = 36) {
+      if (!p || p.length <= maxLen) return p || "";
+      const parts = p.split("/");
+      if (parts.length <= 2) return "…" + p.slice(-(maxLen - 1));
+      const tail = parts.slice(-2).join("/");
+      if (tail.length >= maxLen - 2) return "…/" + parts[parts.length - 1];
+      return "…/" + tail;
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          showToast("Path copied", false);
+          return;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.append(ta);
+      ta.select();
+      try { document.execCommand("copy"); showToast("Path copied", false); } catch (_) {}
+      ta.remove();
     }
 
     function filesLabel(n) {
@@ -1645,9 +958,19 @@
     function shortRoot(path) {
       if (!path) return "Folder";
       const clean = path.replace(/\/+$/, "");
+      if (clean === "/storage/emulated/0" || clean === "/sdcard") return "Phone storage";
+      if (/\/kept-demo-\d+$/.test(clean)) return "Sample folder";
       if (!clean) return "/";
       const parts = clean.split("/");
-      return parts[parts.length - 1] || clean;
+      const last = parts[parts.length - 1];
+      if (last === "0" && clean.includes("/emulated/")) return "Phone storage";
+      return last || clean;
+    }
+
+    function notifyAndroidMedia(paths) {
+      if (bridge && bridge.notifyMediaChanged && paths && paths.length) {
+        try { bridge.notifyMediaChanged(JSON.stringify(paths)); } catch (_) {}
+      }
     }
 
     async function api(method, path, body) {
@@ -1665,6 +988,8 @@
       const raw = (location.hash || "#/").replace(/^#/, "");
       const [path, query = ""] = raw.split("?");
       const params = new URLSearchParams(query);
+      if (path === "/smart") return { kind: "smart" };
+      if (path.startsWith("/cluster/")) return { kind: "cluster", id: decodeURIComponent(path.slice(9)) };
       if (path.startsWith("/pile/")) return { kind: "pile", id: decodeURIComponent(path.slice(6)) };
       if (path.startsWith("/category/")) return { kind: "category", id: decodeURIComponent(path.slice(10)) };
       if (path === "/duplicates") return { kind: "duplicates" };
@@ -1672,6 +997,41 @@
       if (path === "/trash") return { kind: "trash" };
       if (path === "/settings") return { kind: "settings" };
       return { kind: "cleanup" };
+    }
+
+    function activeSortFor(kind) {
+      if (kind === "files") return fileSort;
+      if (kind === "duplicates") return dupeSort;
+      if (kind === "trash") return trashSort;
+      if (kind === "category") return sortMode === "recommended" ? "size_desc" : sortMode;
+      return sortMode;
+    }
+
+    function endpointFor(v, offset, limit) {
+      const params = new URLSearchParams();
+      params.set("sort", activeSortFor(v.kind));
+      if (searchTerm.trim()) params.set("q", searchTerm.trim());
+      if (extFilter && extFilter !== "all") params.set("ext", extFilter);
+      if (typeFilter && typeFilter !== "all") params.set("cat", typeFilter);
+      params.set("offset", String(offset));
+      params.set("limit", String(limit));
+      if (v.kind === "smart") return "/api/smart?" + params.toString();
+      if (v.kind === "cluster") return "/api/cluster/" + encodeURIComponent(v.id) + "?" + params.toString();
+      if (v.kind === "pile") return "/api/pile/" + encodeURIComponent(v.id) + "?" + params.toString();
+      if (v.kind === "category") return "/api/category/" + encodeURIComponent(v.id) + "?" + params.toString();
+      if (v.kind === "duplicates") return "/api/duplicates?" + params.toString();
+      if (v.kind === "files") {
+        if (v.path) params.set("path", v.path);
+        return "/api/list?" + params.toString();
+      }
+      if (v.kind === "trash") return "/api/trash?" + params.toString();
+      return null;
+    }
+
+    function pageLimitFor(kind) {
+      if (kind === "duplicates") return 25;
+      if (kind === "files" || kind === "trash") return 80;
+      return 60;
     }
 
     function announce(text) {
@@ -1684,7 +1044,7 @@
     }
 
     function anyModalOpen() {
-      return ["inspector-dialog", "confirm-dialog", "pro-dialog"].some((id) => {
+      return ["inspector-dialog", "review-dialog", "confirm-dialog", "pro-dialog"].some((id) => {
         const d = document.getElementById(id);
         return d && d.open;
       });
@@ -1698,12 +1058,8 @@
       try {
         if (typeof toast.showPopover === "function") {
           if (!toast.matches(":popover-open")) toast.showPopover();
-        } else {
-          toast.classList.add("fallback-open");
-        }
-      } catch (_) {
-        toast.classList.add("fallback-open");
-      }
+        } else toast.classList.add("fallback-open");
+      } catch (_) { toast.classList.add("fallback-open"); }
       announce(canUndo ? text + ". Actions available." : text);
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
@@ -1722,9 +1078,7 @@
       } catch (_) {}
     }
 
-    function paintProBadge() {
-      document.getElementById("header-pro").hidden = !proState.isPro;
-    }
+    function paintProBadge() { document.getElementById("header-pro").hidden = !proState.isPro; }
 
     function paintHeader() {
       if (status) {
@@ -1739,9 +1093,8 @@
     }
 
     function paintNav() {
-      const current = (view.kind === "pile" || view.kind === "category" || view.kind === "duplicates")
-        ? "cleanup"
-        : view.kind;
+      const cleanupKinds = ["cleanup", "smart", "cluster", "pile", "category", "duplicates"];
+      const current = cleanupKinds.includes(view.kind) ? "cleanup" : view.kind;
       document.querySelectorAll("[data-act='nav']").forEach((button) => {
         const on = button.dataset.to === current;
         if (on) button.setAttribute("aria-current", "page");
@@ -1782,15 +1135,10 @@
           h("button", { type: "button", class: "btn danger sm", "data-act": "destroy-selected", text: "Delete", disabled: busy ? "" : null })
         );
       } else {
-        actions.append(
-          h("button", {
-            type: "button",
-            class: "btn action sm",
-            "data-act": "trash",
-            text: busy ? "Moving…" : "Move to trash",
-            disabled: busy ? "" : null,
-          })
-        );
+        actions.append(h("button", {
+          type: "button", class: "btn action sm", "data-act": "trash",
+          text: busy ? "Moving…" : "Move to trash", disabled: busy ? "" : null,
+        }));
       }
       bar.append(h("div", { class: "bar-inner" }, [
         h("p", { class: "bar-label", text: count + " selected · " + fmt(bytes) }),
@@ -1802,9 +1150,8 @@
       pendingConfirm = onConfirm;
       document.getElementById("confirm-title").textContent = title;
       document.getElementById("confirm-text").textContent = text;
-      const dialog = document.getElementById("confirm-dialog");
       hideToast();
-      dialog.showModal();
+      document.getElementById("confirm-dialog").showModal();
     }
 
     document.getElementById("confirm-dialog").addEventListener("close", async () => {
@@ -1816,6 +1163,58 @@
       if (val === "confirm" && cb) await cb();
     });
 
+    function rviClass(score) {
+      if (score >= 72) return "high";
+      if (score >= 48) return "med";
+      return "low";
+    }
+
+    function extBadgeText(item) {
+      if (item.isDir) return "DIR";
+      const e = (item.extRaw != null ? item.extRaw : item.extension || "").toString().trim();
+      if (!e || e === "Folder" || e === "None") return "FILE";
+      return e.toUpperCase().slice(0, 6);
+    }
+
+    function buildMediaPreviewNode(item) {
+      const kind = item.mediaKind;
+      const cat = item.category || (item.isDir ? "bundle" : "other");
+      if (kind === "image") {
+        const box = h("div", { class: "preview-box" });
+        const img = h("img", { src: "/api/media?path=" + encodeURIComponent(item.path), alt: item.name });
+        img.addEventListener("error", () => {
+          if (!img.dataset.triedThumb) {
+            img.dataset.triedThumb = "1";
+            img.src = "/native/thumb?path=" + encodeURIComponent(item.path);
+          } else box.replaceChildren(h("span", { class: "lead", text: "Preview unavailable" }));
+        });
+        box.append(img);
+        return box;
+      }
+      if (kind === "video") {
+        const box = h("div", { class: "preview-box" });
+        const videoProps = { controls: "", playsinline: "", preload: "metadata", src: "/api/media?path=" + encodeURIComponent(item.path) };
+        if (isAndroid) videoProps.poster = "/native/thumb?path=" + encodeURIComponent(item.path);
+        box.append(h("video", videoProps));
+        return box;
+      }
+      if (kind === "audio") {
+        return h("div", { class: "audio-box" }, [
+          h("div", { style: "display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px" }, [
+            svgEl(CAT_ICONS.audio, 18), h("span", { text: item.name }),
+          ]),
+          h("audio", { controls: "", preload: "metadata", src: "/api/media?path=" + encodeURIComponent(item.path) }),
+        ]);
+      }
+      return h("div", { class: "file-card-preview" }, [
+        h("div", { class: "big-ico", style: "color:" + (CAT_COLORS[cat] || "var(--brand)") }, [
+          svgEl(CAT_ICONS[cat] || CAT_ICONS.other, 26),
+        ]),
+        h("strong", { text: fmt(item.bytes), style: "font-size:20px;font-variant-numeric:tabular-nums" }),
+        h("span", { class: "lead", style: "margin:0", text: extBadgeText(item) + " · " + (item.categoryLabel || cat) }),
+      ]);
+    }
+
     function fillProDialog() {
       const body = document.getElementById("pro-body");
       const isPreview = proState.isPro && proState.source === "preview";
@@ -1825,14 +1224,13 @@
           ? "Thank you for supporting Kept. Every Pro feature is unlocked on this device."
           : "One calm tool, zero ads, zero tracking. Unlock every power feature on your device." }),
         h("ul", { class: "perk-list" }, [
+          "Unlimited Quick Review visual triage sessions",
           "Unlimited exact duplicate cleanup (SHA-256)",
           "Custom Heavy & Stale threshold rules",
-          "Unlimited protected files & folders",
+          "Unlimited protected files & folders (Kept Safe)",
           "Export full storage audit reports (JSON)",
-          "100% offline — your files never leave your device",
         ].map((line) => h("li", {}, [svgEl('<polyline points="20 6 9 17 4 12"/>', 16), h("span", { text: line })]))),
       ];
-
       if (!isOwned) {
         kids.push(h("div", { class: "plan-list" }, [
           h("button", { type: "button", class: "plan-card recommended", "data-act": "buy-pro", "data-sku": "kept_pro_lifetime" }, [
@@ -1851,22 +1249,17 @@
           ]),
         ]));
       }
-
       const foot = h("div", { class: "pro-actions" });
-      if (proState.billingReady) {
-        foot.append(h("button", { type: "button", class: "btn sm", "data-act": "restore-pro", text: "Restore purchases" }));
-      }
+      if (proState.billingReady) foot.append(h("button", { type: "button", class: "btn sm", "data-act": "restore-pro", text: "Restore purchases" }));
       if (proState.canPreviewPro && !isOwned) {
         foot.append(h("button", {
-          type: "button",
-          class: isPreview ? "btn sm" : "btn primary sm",
-          "data-act": "toggle-preview-pro",
+          type: "button", class: isPreview ? "btn sm" : "btn primary sm", "data-act": "toggle-preview-pro",
           text: isPreview ? "Turn off Pro Preview" : "Unlock Pro Preview (Test Mode)",
         }));
       }
       if (foot.childNodes.length) kids.push(foot);
       if (!proState.billingReady && !isOwned) {
-        kids.push(h("p", { class: "hint", text: "Google Play Billing activates automatically when installed from Google Play. Use Preview Mode above to try every Pro feature in this sideload build." }));
+        kids.push(h("p", { class: "hint", text: "Google Play Billing activates automatically on Google Play installs. Preview Mode lets you test every Pro feature in this sideload build." }));
       }
       body.replaceChildren(...kids);
     }
@@ -1888,27 +1281,45 @@
       try {
         const info = await api("GET", "/api/inspect?path=" + encodeURIComponent(path));
         document.getElementById("inspector-title").textContent = info.name;
-        const kids = [];
-        if (info.previewable) {
-          const box = h("div", { class: "preview-box" });
-          const img = h("img", { src: "/api/preview?path=" + encodeURIComponent(info.path), alt: info.name });
-          img.addEventListener("error", () => {
-            box.replaceChildren(h("span", { class: "lead", text: "Preview unavailable" }));
-          });
-          box.append(img);
-          kids.push(box);
+        const kids = [
+          h("div", { class: "badge-strip" }, [
+            h("span", { class: "ext-tag", text: info.extension || extBadgeText(info) }),
+            h("span", { class: "rvi-pill low", text: fmt(info.bytes) }),
+            h("span", { class: "rvi-pill " + rviClass(info.rviScore || 0), text: (info.rviScore || 0) + "% · " + (info.rviConfidence || "Review") }),
+          ]),
+          buildMediaPreviewNode(info),
+        ];
+        if (info.rviInsight) {
+          kids.push(h("div", { class: "insight-banner" }, [h("span", { text: info.rviInsight })]));
         }
+        // Full Path Card
+        const displayPath = info.relativePath || info.fullPath || info.path;
+        kids.push(h("div", { class: "path-box" }, [
+          h("span", { class: "path-label", text: "File path" }),
+          h("span", { class: "path-text", text: displayPath }),
+          h("div", { class: "path-actions" }, [
+            h("button", { type: "button", class: "btn sm", "data-act": "copy-path", "data-path": info.fullPath || info.path, text: "Copy path" }),
+            info.parentPath ? h("button", { type: "button", class: "btn sm", "data-act": "open-folder", "data-path": info.parentPath, text: "Open folder" }) : null,
+          ]),
+        ]));
+
+        const exactSize = fmt(info.bytes) + " (" + Number(info.bytesExact || info.bytes || 0).toLocaleString() + " bytes)";
+        const extDesc = info.extRaw ? "." + info.extRaw + " (" + (info.mimeType || "file") + ")" : (info.mimeType || info.extension);
         const dl = h("dl", { class: "meta-grid" }, [
-          h("dt", { text: "Size" }), h("dd", { text: fmt(info.bytes) }),
-          h("dt", { text: "Changed" }), h("dd", { text: info.reason }),
-          h("dt", { text: "Location" }), h("dd", { text: info.place }),
-          h("dt", { text: "Type" }), h("dd", { text: info.categoryLabel }),
+          h("dt", { text: "Extension" }), h("dd", { text: extDesc }),
+          h("dt", { text: "Exact size" }), h("dd", { text: exactSize }),
+          h("dt", { text: "Last changed" }), h("dd", { text: formatExactDate(info.modified) + " · " + info.reason }),
+          h("dt", { text: "Folder" }), h("dd", { text: info.place }),
+          h("dt", { text: "Category" }), h("dd", { text: info.categoryLabel }),
         ]);
+        if (info.duplicateCount > 0) {
+          dl.append(h("dt", { text: "Duplicates" }), h("dd", { text: info.duplicateCount + " other identical " + (info.duplicateCount === 1 ? "copy" : "copies") + " found" }));
+        }
+        if (info.isDir && info.childCount != null) {
+          dl.append(h("dt", { text: "Contents" }), h("dd", { text: Number(info.childCount).toLocaleString() + " items inside" }));
+        }
         if (info.matchedPiles && info.matchedPiles.length) {
           dl.append(h("dt", { text: "Rules" }), h("dd", { text: info.matchedPiles.join(", ") }));
-        }
-        if (info.protected) {
-          dl.append(h("dt", { text: "Status" }), h("dd", { text: "Protected (won't be trashed)" }));
         }
         kids.push(dl);
 
@@ -1921,20 +1332,13 @@
         }
         actions.append(
           h("button", {
-            type: "button",
-            class: "btn sm",
-            "data-act": "toggle-protect",
-            "data-path": info.path,
-            "data-next": info.protected ? "0" : "1",
+            type: "button", class: "btn sm", "data-act": "toggle-protect",
+            "data-path": info.path, "data-next": info.protected ? "0" : "1",
             text: info.protected ? "Remove protection" : "Keep safe",
           }),
           h("button", {
-            type: "button",
-            class: "btn action sm",
-            "data-act": "inspect-trash",
-            "data-path": info.path,
-            disabled: info.protected ? "" : null,
-            text: "Move to trash",
+            type: "button", class: "btn action sm", "data-act": "inspect-trash",
+            "data-path": info.path, disabled: info.protected ? "" : null, text: "Move to trash",
           })
         );
         kids.push(actions);
@@ -1945,46 +1349,141 @@
       }
     }
 
+    function openQuickReview(items, title) {
+      if (!items || !items.length) { showToast("Nothing left to review here", false); return; }
+      const cap = proState.isPro ? items.length : Math.min(items.length, FREE_REVIEW_LIMIT);
+      reviewState = {
+        title: title || "Quick Review", queue: items.slice(0, cap), totalAvailable: items.length,
+        index: 0, freedBytes: 0, trashedCount: 0, keptCount: 0,
+      };
+      hideToast();
+      renderReviewCard();
+      document.getElementById("review-dialog").showModal();
+    }
+
+    function renderReviewCard() {
+      const body = document.getElementById("review-body");
+      stopMediaInside(body);
+      if (!reviewState) return;
+      document.getElementById("review-title").textContent = reviewState.title;
+
+      if (reviewState.index >= reviewState.queue.length) {
+        const hitFreeCap = !proState.isPro && reviewState.totalAvailable > FREE_REVIEW_LIMIT;
+        const kids = [
+          h("div", { class: "empty-state" }, [
+            h("strong", { text: hitFreeCap ? "Session complete — " + fmt(reviewState.freedBytes) + " moved to Trash" : "All caught up!" }),
+            h("span", { text: reviewState.trashedCount + " trashed · " + reviewState.keptCount + " kept safe. Everything in Trash can still be undone." }),
+          ]),
+        ];
+        if (hitFreeCap) {
+          kids.push(h("div", { class: "pro-actions", style: "justify-content:center;margin-top:14px" }, [
+            h("button", { type: "button", class: "btn primary sm", "data-act": "open-pro-from-review", text: "Unlock unlimited Quick Review" }),
+          ]));
+        }
+        kids.push(h("div", { class: "pro-actions", style: "justify-content:center;margin-top:10px" }, [
+          h("button", { type: "button", class: "btn sm", "data-act": "close-review", text: "Done" }),
+        ]));
+        body.replaceChildren(...kids);
+        return;
+      }
+
+      const item = reviewState.queue[reviewState.index];
+      const pct = ((reviewState.index + 1) / reviewState.queue.length) * 100;
+      const conf = item.rviConfidence || (item.rviScore >= 72 ? "High" : item.rviScore >= 48 ? "Medium" : "Review");
+      const kids = [
+        h("div", { class: "review-meta-row" }, [
+          h("span", { text: (reviewState.index + 1) + " of " + reviewState.queue.length }),
+          h("span", { text: "Freed " + fmt(reviewState.freedBytes) + " this session" }),
+        ]),
+        h("div", { class: "review-prog-wrap" }, [h("div", { class: "review-prog-bar", style: "width:" + pct.toFixed(1) + "%" })]),
+        buildMediaPreviewNode(item),
+      ];
+      if (item.rviInsight) {
+        kids.push(h("div", { class: "insight-banner" }, [
+          h("span", { class: "rvi-pill " + rviClass(item.rviScore || 0), text: (item.rviScore || 60) + "% · " + conf }),
+          h("span", { text: item.rviInsight }),
+        ]));
+      }
+      kids.push(
+        h("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px" }, [
+          h("span", { class: "ext-tag", text: extBadgeText(item) }),
+          h("span", { style: "font-weight:700;font-size:14.5px;word-break:break-word", text: item.name }),
+        ]),
+        h("div", { class: "lead", style: "font-size:12px;margin:0" }, [
+          h("span", { text: fmt(item.bytes) + " · " + formatExactDate(item.modified) }),
+        ]),
+        h("div", { class: "lead", style: "font-size:11.5px;margin-top:2px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace" }, [
+          h("span", { text: middleTruncatePath(item.relativePath || item.place || item.name, 46) }),
+        ]),
+        h("div", { class: "review-actions" }, [
+          h("button", { type: "button", class: "btn sm", "data-act": "review-keep", text: "Keep safe" }),
+          h("button", { type: "button", class: "btn sm", "data-act": "review-skip", text: "Skip" }),
+          h("button", { type: "button", class: "btn action sm", "data-act": "review-trash", text: "Move to trash" }),
+        ])
+      );
+      body.replaceChildren(...kids);
+    }
+
+    function thumbNode(item, hideInfo) {
+      const cat = item.category || (item.isDir ? "bundle" : "other");
+      const color = CAT_COLORS[cat] || "var(--brand)";
+      const hasThumb = !item.isDir && (item.mediaKind === "image" || (isAndroid && item.mediaKind === "video"));
+      if (hideInfo) {
+        return h("span", { class: "row-thumb", style: "color:" + color }, [svgEl(CAT_ICONS[cat] || CAT_ICONS.other, 18)]);
+      }
+      const btn = h("button", {
+        type: "button", class: "row-thumb", "data-act": "inspect",
+        "data-path": item.path || item.id, "aria-label": "Preview " + item.name,
+        style: "color:" + color,
+      });
+      if (hasThumb) {
+        const img = h("img", { loading: "lazy", decoding: "async", alt: "", src: "/native/thumb?path=" + encodeURIComponent(item.path) });
+        img.addEventListener("error", () => { btn.replaceChildren(svgEl(CAT_ICONS[cat] || CAT_ICONS.other, 18)); });
+        btn.append(img);
+        if (item.mediaKind === "video") {
+          btn.append(h("span", { class: "play-dot", "aria-hidden": "true" }, [
+            svgEl('<polygon points="8 5 19 12 8 19 8 5" fill="currentColor" stroke="none"/>', 11),
+          ]));
+        }
+      } else {
+        btn.append(svgEl(CAT_ICONS[cat] || CAT_ICONS.other, 18));
+      }
+      return btn;
+    }
+
     function rowEl(item, opts = {}) {
       const key = item.path || item.id;
       sizes.set(key, item.bytes || 0);
-      const cat = item.category || (item.isDir ? "bundle" : "other");
-      const metaParts = [];
-      if (item.place) metaParts.push(item.place);
-      if (item.reason) metaParts.push(item.reason);
-      const meta = metaParts.join(" · ");
-
       const nameWrap = h("span", { class: "row-name" }, [h("span", { text: item.name })]);
+      if (item.rviScore != null) nameWrap.append(h("span", { class: "rvi-pill " + rviClass(item.rviScore), text: item.rviScore + "%" }));
       if (item.protected) nameWrap.append(h("span", { class: "lock-tag", text: "Safe" }));
       if (opts.copyBadge === "keep") nameWrap.append(h("span", { class: "copy-badge keep", text: "Keep" }));
-      if (opts.copyBadge === "extra") nameWrap.append(h("span", { class: "copy-badge", text: "Extra copy" }));
+      if (opts.copyBadge === "extra") nameWrap.append(h("span", { class: "copy-badge extra", text: "Extra" }));
+
+      const metaParts = [];
+      if (item.place) metaParts.push(middleTruncatePath(item.place, 32));
+      if (item.reason) metaParts.push(item.reason);
 
       const row = h("div", {
-        class: "row",
-        role: "option",
-        "data-path": key,
-        "data-dir": item.isDir ? "1" : "0",
-        "aria-selected": "false",
+        class: "row", role: "option",
+        "data-path": key, "data-dir": item.isDir ? "1" : "0", "aria-selected": "false",
       }, [
         h("label", { class: "check" }, [
           h("input", { type: "checkbox", "data-act": "check", "aria-label": "Select " + item.name }),
         ]),
+        thumbNode(item, opts.hideInfo),
         h("button", { type: "button", class: "row-main", "data-act": "primary" }, [
-          h("span", { class: "row-ico", style: "color:" + (CAT_COLORS[cat] || "var(--brand)") }, [
-            svgEl(CAT_ICONS[cat] || CAT_ICONS.other, 17),
+          nameWrap,
+          h("span", { class: "row-meta-line" }, [
+            h("span", { class: "ext-tag", text: extBadgeText(item) }),
+            h("span", { class: "row-meta", text: metaParts.join(" · ") }),
           ]),
-          h("span", { class: "row-text" }, [
-            nameWrap,
-            meta ? h("span", { class: "row-meta", text: meta }) : null,
-          ]),
+          item.rviInsight ? h("span", { class: "row-insight", text: item.rviInsight }) : null,
         ]),
         h("span", { class: "row-size", text: fmt(item.bytes) }),
         opts.hideInfo ? h("span") : h("button", {
-          type: "button",
-          class: "info-btn",
-          "data-act": "inspect",
-          "data-path": key,
-          "aria-label": "Inspect " + item.name,
+          type: "button", class: "info-btn", "data-act": "inspect",
+          "data-path": key, "aria-label": "Inspect " + item.name,
         }, [svgEl('<circle cx="12" cy="12" r="9"/><path d="M12 10v6M12 7h.01"/>', 17)]),
       ]);
       if (opts.maxBytes && opts.maxBytes > 0 && item.bytes > 0) {
@@ -1994,22 +1493,105 @@
       return row;
     }
 
+    function renderExtChips(availableExts) {
+      if (!availableExts || availableExts.length < 2) return null;
+      const strip = h("div", { class: "chips", role: "group", "aria-label": "Filter by extension" });
+      strip.append(h("button", {
+        type: "button", class: "chip", "data-act": "ext-filter", "data-ext": "all",
+        "aria-pressed": extFilter === "all" ? "true" : "false", text: "All types",
+      }));
+      availableExts.forEach((entry) => {
+        strip.append(h("button", {
+          type: "button", class: "chip", "data-act": "ext-filter", "data-ext": entry.ext,
+          "aria-pressed": extFilter === entry.ext ? "true" : "false",
+          text: "." + entry.ext + " · " + fmt(entry.bytes),
+        }));
+      });
+      return strip;
+    }
+
+    function renderCatChips(availableCats) {
+      if (!availableCats || availableCats.length < 2) return null;
+      const strip = h("div", { class: "chips", role: "group", "aria-label": "Filter by category" });
+      strip.append(h("button", {
+        type: "button", class: "chip", "data-act": "type-filter", "data-cat": "all",
+        "aria-pressed": typeFilter === "all" ? "true" : "false", text: "All",
+      }));
+      availableCats.forEach((c) => {
+        strip.append(h("button", {
+          type: "button", class: "chip", "data-act": "type-filter", "data-cat": c,
+          "aria-pressed": typeFilter === c ? "true" : "false", text: c.charAt(0).toUpperCase() + c.slice(1),
+        }));
+      });
+      return strip;
+    }
+
+    function buildSortSelect(kind) {
+      const cur = activeSortFor(kind);
+      const options = kind === "duplicates"
+        ? [
+            ["wasted_desc", "Most wasted"], ["size_desc", "Largest files"],
+            ["size_asc", "Smallest files"], ["count_desc", "Most copies"],
+            ["oldest", "Oldest first"], ["name_asc", "Name A–Z"], ["ext", "Extension"],
+          ]
+        : kind === "trash"
+        ? [
+            ["newest", "Recently trashed"], ["oldest", "Oldest trashed"],
+            ["size_desc", "Largest first"], ["size_asc", "Smallest first"],
+            ["name_asc", "Name A–Z"], ["ext", "Extension"],
+          ]
+        : kind === "files" || kind === "category"
+        ? [
+            ["size_desc", "Largest first"], ["size_asc", "Smallest first"],
+            ["oldest", "Oldest first"], ["newest", "Newest first"],
+            ["name_asc", "Name A–Z"], ["ext", "Extension"],
+          ]
+        : [
+            ["recommended", "Recommended"], ["size_desc", "Largest first"],
+            ["size_asc", "Smallest first"], ["oldest", "Oldest first"],
+            ["newest", "Newest first"], ["name_asc", "Name A–Z"], ["ext", "Extension"],
+          ];
+      return h("select", { class: "select-pill", id: "sort-select", "aria-label": "Sort order" },
+        options.map(([val, label]) => h("option", { value: val, text: label, selected: cur === val ? "" : null }))
+      );
+    }
+
+    function buildSentinel() {
+      if (!pager.hasMore) return null;
+      const remaining = Math.max(0, pager.total - pager.offset);
+      return h("div", { class: "sentinel", id: "load-more-sentinel" }, [
+        h("button", {
+          type: "button", class: "btn sm", "data-act": "load-more",
+          disabled: pager.loading ? "" : null,
+          text: pager.loading ? "Loading more…" : "Load more (" + remaining.toLocaleString() + " left)",
+        }),
+      ]);
+    }
+
+    function attachSentinelObserver() {
+      if (sentinelObs) { sentinelObs.disconnect(); sentinelObs = null; }
+      const el = document.getElementById("load-more-sentinel");
+      if (!el || !pager.hasMore || typeof IntersectionObserver === "undefined") return;
+      sentinelObs = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMore();
+      }, { rootMargin: "320px" });
+      sentinelObs.observe(el);
+    }
+
     function cleanupView() {
       const wrap = document.createDocumentFragment();
       const waiting = status && status.scanning && !status.fileCount;
 
-      // Sample mode CTA on Android
       if (bridge && bridge.isDemoMode && bridge.isDemoMode()) {
         wrap.append(h("div", { class: "sample-banner" }, [
           h("div", {}, [
             h("strong", { text: "Viewing sample folder" }),
-            h("span", { text: "Grant access to scan Downloads, photos, and files on your phone." }),
+            h("span", { text: "Grant access to scan Downloads, photos, and videos on your phone." }),
           ]),
           h("button", { type: "button", class: "btn primary sm", "data-act": "request-access", text: "Scan phone" }),
         ]));
       }
 
-      // Storage Overview Card
       const hero = h("section", { class: "card", "aria-label": "Storage overview" });
       const headline = (status && status.diskAvail != null)
         ? fmt(status.diskAvail) + " free"
@@ -2017,19 +1599,14 @@
       const subline = (status && status.diskTotal != null)
         ? "of " + fmt(status.diskTotal) + " total storage"
         : (status && status.fileCount ? filesLabel(status.fileCount) + " scanned" : "Reading folder sizes and dates…");
-
       const top = h("div", { class: "hero-top" }, [
-        h("div", {}, [
-          h("div", { class: "hero-figure", text: headline }),
-          h("div", { class: "hero-sub", text: subline }),
-        ]),
+        h("div", {}, [h("div", { class: "hero-figure", text: headline }), h("div", { class: "hero-sub", text: subline })]),
       ]);
       if (status && status.reclaimedBytes > 0) {
         top.append(h("span", { class: "reclaimed-pill", text: "Reclaimed " + fmt(status.reclaimedBytes) }));
       }
       hero.append(top);
 
-      // Segmented category bar
       const cats = (status && status.categories ? status.categories : []).filter((c) => c.bytes > 0);
       const totalCatBytes = cats.reduce((acc, c) => acc + c.bytes, 0);
       const track = h("div", { class: "bar-track", role: "img", "aria-label": "Storage breakdown by file type" });
@@ -2038,41 +1615,69 @@
         const sortedCats = [...cats].sort((a, b) => b.bytes - a.bytes);
         sortedCats.forEach((c) => {
           const pct = (c.bytes / totalCatBytes) * 100;
-          if (pct >= 1.2) {
-            track.append(h("div", {
-              class: "bar-seg",
-              style: "width:" + pct.toFixed(2) + "%;background:" + (CAT_COLORS[c.id] || "var(--cat-other)"),
-              title: c.label + ": " + fmt(c.bytes),
-            }));
-          }
+          if (pct >= 1.2) track.append(h("div", { class: "bar-seg", style: "width:" + pct.toFixed(2) + "%;background:" + (CAT_COLORS[c.id] || "var(--cat-other)"), title: c.label + ": " + fmt(c.bytes) }));
         });
         sortedCats.slice(0, 4).forEach((c) => {
-          legend.append(h("span", { class: "legend-item" }, [
-            h("span", { class: "dot", style: "background:" + (CAT_COLORS[c.id] || "var(--cat-other)") }),
-            h("span", { text: c.label + " " + fmt(c.bytes) }),
-          ]));
+          legend.append(h("span", { class: "legend-item" }, [h("span", { class: "dot", style: "background:" + (CAT_COLORS[c.id] || "var(--cat-other)") }), h("span", { text: c.label + " " + fmt(c.bytes) })]));
         });
       }
       hero.append(track, legend);
-
       const footParts = [];
       if (status && status.fileCount) footParts.push("Measured " + fmt(status.totalBytes) + " in " + filesLabel(status.fileCount));
       if (status && status.elapsedMs) footParts.push((status.elapsedMs / 1000).toFixed(1) + "s");
       if (status && status.dirErrors) footParts.push(status.dirErrors + " unreadable");
       if (status && status.scanning) footParts.push("Updating…");
-      hero.append(h("div", { class: "hero-foot" }, [
-        h("span", { text: footParts.join(" · ") || "Starting local scan…" }),
-        h("span", { text: "Offline & private" }),
-      ]));
+      hero.append(h("div", { class: "hero-foot" }, [h("span", { text: footParts.join(" · ") || "Starting local scan…" }), h("span", { text: "Offline & private" })]));
       wrap.append(hero);
 
-      // Cleanup Piles
-      const pilesTitle = h("div", { class: "section-title" }, [
+      const safeBytes = status ? (status.smartSafeBytes || 0) : 0;
+      const safeCount = status ? (status.smartSafeCount || 0) : 0;
+      wrap.append(h("section", { class: "smart-hero", "aria-label": "Smart Cleanup" }, [
+        h("div", {}, [
+          h("div", { class: "smart-kicker", text: "Zero-Regret Engine · Safe to review first" }),
+          h("div", { class: "smart-figure", text: waiting ? "Scoring…" : fmt(safeBytes) + " likely safe" }),
+          h("div", { class: "smart-desc", text: safeCount
+            ? filesLabel(safeCount) + " ranked by clutter psychology. Personal camera media stays shielded."
+            : "Everything looks calm right now." }),
+        ]),
+        safeCount > 0 ? h("div", { class: "smart-actions" }, [
+          h("button", { type: "button", class: "btn primary sm", "data-act": "start-smart-review", text: "Quick Review" }),
+          h("button", { type: "button", class: "btn sm", "data-act": "open-smart", text: "View ranked list" }),
+        ]) : null,
+      ]));
+
+      const clusters = smartSummary && smartSummary.clusters ? smartSummary.clusters : [];
+      if (clusters.length) {
+        wrap.append(h("div", { class: "section-title" }, [h("span", { text: "Forgotten clutter radar" })]));
+        const grid = h("div", { class: "radar-grid" });
+        clusters.forEach((c) => {
+          const thumbs = (c.samplePaths || []).slice(0, 3);
+          const card = h("button", { type: "button", class: "radar-card", "data-act": "open-cluster", "data-id": c.id }, [
+            h("div", { class: "radar-top" }, [h("span", { class: "radar-bytes", text: fmt(c.bytes) }), h("span", { class: "rvi-pill " + rviClass(c.avgScore), text: String(c.count) })]),
+            h("span", { class: "radar-title", text: c.title }),
+            h("span", { class: "radar-sub", text: c.subtitle }),
+          ]);
+          if (thumbs.length) {
+            const usable = isAndroid ? thumbs : thumbs.filter((p) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(p));
+            if (usable.length) {
+              const strip = h("div", { class: "radar-thumbs" });
+              usable.forEach((p) => {
+                const img = h("img", { loading: "lazy", alt: "", src: "/native/thumb?path=" + encodeURIComponent(p) });
+                img.addEventListener("error", () => img.remove());
+                strip.append(img);
+              });
+              card.append(strip);
+            }
+          }
+          grid.append(card);
+        });
+        wrap.append(grid);
+      }
+
+      wrap.append(h("div", { class: "section-title" }, [
         h("span", { text: "Cleanup piles" }),
         status && status.rulesCustom ? h("span", { class: "pro-badge", text: "Custom rules" }) : null,
-      ]);
-      wrap.append(pilesTitle);
-
+      ]));
       const pileMeta = {
         both: { cls: "action", ico: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>' },
         heavy: { cls: "", ico: '<path d="M6 19h12l-1.5-9h-9z"/><path d="M9 10a3 3 0 0 1 6 0"/>' },
@@ -2083,48 +1688,29 @@
         const meta = pileMeta[pile.id] || pileMeta.heavy;
         pileList.append(h("button", { type: "button", class: "pile", "data-act": "open-pile", "data-id": pile.id }, [
           h("span", { class: "pile-ico " + meta.cls }, [svgEl(meta.ico, 20)]),
-          h("span", {}, [
-            h("span", { class: "pile-name", text: pile.title }),
-            h("span", { class: "pile-rule", text: pile.rule }),
-          ]),
-          h("span", { class: "pile-stats" }, [
-            h("span", { class: "pile-bytes", text: waiting ? "…" : fmt(pile.bytes) }),
-            h("span", { class: "pile-count", text: waiting ? "Measuring" : filesLabel(pile.count) }),
-          ]),
+          h("span", {}, [h("span", { class: "pile-name", text: pile.title }), h("span", { class: "pile-rule", text: pile.rule })]),
+          h("span", { class: "pile-stats" }, [h("span", { class: "pile-bytes", text: waiting ? "…" : fmt(pile.bytes) }), h("span", { class: "pile-count", text: waiting ? "Measuring" : filesLabel(pile.count) })]),
           h("span", { class: "chev", "aria-hidden": "true" }),
         ]));
       });
 
-      // Exact Duplicates card
       const dupScanning = status && status.dupesScanning;
       const dupCount = status ? (status.dupesGroupCount || 0) : 0;
       const dupBytes = status ? (status.dupesWastedBytes || 0) : 0;
       pileList.append(h("button", { type: "button", class: "pile", "data-act": "open-dupes" }, [
         h("span", { class: "pile-ico action" }, [svgEl('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>', 20)]),
-        h("span", {}, [
-          h("span", { class: "pile-name", text: "Exact duplicates" }),
-          h("span", { class: "pile-rule", text: dupScanning ? "Comparing files with SHA-256…" : "Verified byte-for-byte on this device" }),
-        ]),
-        h("span", { class: "pile-stats" }, [
-          h("span", { class: "pile-bytes", text: dupScanning ? "…" : fmt(dupBytes) }),
-          h("span", { class: "pile-count", text: dupScanning ? "Scanning" : (dupCount === 1 ? "1 group" : dupCount + " groups") }),
-        ]),
+        h("span", {}, [h("span", { class: "pile-name", text: "Exact duplicates" }), h("span", { class: "pile-rule", text: dupScanning ? "Comparing files with SHA-256…" : "Verified byte-for-byte on this device" })]),
+        h("span", { class: "pile-stats" }, [h("span", { class: "pile-bytes", text: dupScanning ? "…" : fmt(dupBytes) }), h("span", { class: "pile-count", text: dupScanning ? "Scanning" : (dupCount === 1 ? "1 group" : dupCount + " groups") })]),
         h("span", { class: "chev", "aria-hidden": "true" }),
       ]));
       wrap.append(pileList);
 
-      // Categories Grid
       if (status && status.categories && status.categories.length) {
         wrap.append(h("div", { class: "section-title" }, [h("span", { text: "Browse by type" })]));
         const grid = h("div", { class: "cat-grid" });
         status.categories.forEach((cat) => {
           grid.append(h("button", { type: "button", class: "cat-card", "data-act": "open-cat", "data-id": cat.id }, [
-            h("div", { class: "cat-top" }, [
-              h("span", { class: "cat-dot-ico", style: "color:" + (CAT_COLORS[cat.id] || "var(--cat-other)") }, [
-                svgEl(CAT_ICONS[cat.id] || CAT_ICONS.other, 16),
-              ]),
-              h("span", { class: "cat-count", text: cat.count.toLocaleString() }),
-            ]),
+            h("div", { class: "cat-top" }, [h("span", { class: "cat-dot-ico", style: "color:" + (CAT_COLORS[cat.id] || "var(--cat-other)") }, [svgEl(CAT_ICONS[cat.id] || CAT_ICONS.other, 16)]), h("span", { class: "cat-count", text: cat.count.toLocaleString() })]),
             h("span", { class: "cat-label", text: cat.label }),
             h("span", { class: "cat-bytes", text: fmt(cat.bytes) }),
           ]));
@@ -2136,173 +1722,126 @@
       return wrap;
     }
 
-    function filteredCollectionRows(rawFiles) {
-      let items = rawFiles.slice();
-      if (typeFilter !== "all") {
-        items = items.filter((item) => item.category === typeFilter);
-      }
-      const q = searchTerm.trim().toLowerCase();
-      if (q) {
-        items = items.filter((item) =>
-          item.name.toLowerCase().includes(q) || (item.place || "").toLowerCase().includes(q)
-        );
-      }
-      if (sortMode === "size") items.sort((a, b) => (b.bytes || 0) - (a.bytes || 0));
-      else if (sortMode === "oldest") items.sort((a, b) => (a.modified || 0) - (b.modified || 0));
-      else if (sortMode === "name") items.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-      return items;
-    }
-
-    function collectionView(isCategory) {
+    function collectionView(mode) {
       const wrap = document.createDocumentFragment();
       wrap.append(h("button", { type: "button", class: "back-link", "data-act": "nav", "data-to": "cleanup" }, [
-        svgEl('<polyline points="15 18 9 12 15 6"/>', 16),
-        h("span", { text: "Cleanup" }),
+        svgEl('<polyline points="15 18 9 12 15 6"/>', 16), h("span", { text: "Cleanup" }),
       ]));
       if (!payload) {
-        wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: "Loading…" }),
-          h("span", { text: "Still measuring this folder." }),
-        ]));
+        wrap.append(h("div", { class: "empty-state" }, [h("strong", { text: "Loading…" }), h("span", { text: "Reading cached results." })]));
         return wrap;
       }
-      wrap.append(h("div", { class: "view-head" }, [
-        h("h2", { text: payload.title }),
-        h("p", { class: "lead", text: fmt(payload.bytes) + " in " + filesLabel(payload.total) + " · " + payload.rule }),
-      ]));
-      if (!payload.files.length) {
-        wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: "Nothing matches yet" }),
-          h("span", { text: status && status.scanning ? "Still measuring this folder." : "You're all clear here." }),
-        ]));
-        return wrap;
-      }
+      const rawItems = mode === "smart" || mode === "cluster" ? (payload.items || []) : (payload.files || []);
+      const title = mode === "smart" ? "Smart Cleanup" : payload.title;
+      const totalCount = payload.total != null ? payload.total : rawItems.length;
+      const matchedBytes = payload.totalBytes != null ? payload.totalBytes : (payload.bytes || 0);
+      const subtitle = mode === "smart"
+        ? fmt(matchedBytes) + " across " + filesLabel(totalCount) + " · ranked by zero-regret score"
+        : mode === "cluster"
+        ? fmt(matchedBytes) + " in " + filesLabel(totalCount) + " · " + payload.subtitle
+        : fmt(matchedBytes) + " in " + filesLabel(totalCount) + " · " + payload.rule;
 
-      const search = h("input", {
-        type: "search",
-        id: "filter-search",
-        placeholder: "Filter by name or folder…",
-        value: searchTerm,
-        "aria-label": "Filter files",
-      });
-      const sortSel = h("select", { class: "select-pill", id: "sort-select", "aria-label": "Sort order" }, [
-        h("option", { value: "default", text: "Recommended", selected: sortMode === "default" ? "" : null }),
-        h("option", { value: "size", text: "Largest first", selected: sortMode === "size" ? "" : null }),
-        h("option", { value: "oldest", text: "Oldest first", selected: sortMode === "oldest" ? "" : null }),
-        h("option", { value: "name", text: "Name A–Z", selected: sortMode === "name" ? "" : null }),
-      ]);
+      wrap.append(h("div", { class: "view-head" }, [h("h2", { text: title }), h("p", { class: "lead", text: subtitle })]));
+
       wrap.append(h("div", { class: "toolbar" }, [
         h("div", { class: "search-box" }, [
           svgEl('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15),
-          search,
+          h("input", { type: "search", id: "filter-search", placeholder: "Filter by name, ext, or path…", value: searchTerm, "aria-label": "Filter files" }),
         ]),
-        sortSel,
-        h("button", { type: "button", class: "btn sm", "data-act": "select-shown", text: "Select all" }),
+        buildSortSelect(mode),
+        h("button", { type: "button", class: "btn primary sm", "data-act": "review-current", text: "Quick Review" }),
+        h("button", { type: "button", class: "btn sm", "data-act": "select-shown", text: "Select shown" }),
       ]));
-
-      if (!isCategory) {
-        const presentCats = [...new Set(payload.files.map((f) => f.category))];
-        if (presentCats.length > 1) {
-          const chips = h("div", { class: "chips", role: "group", "aria-label": "Filter by file type" });
-          const addChip = (id, label) => chips.append(h("button", {
-            type: "button",
-            class: "chip",
-            "data-act": "type-filter",
-            "data-cat": id,
-            "aria-pressed": typeFilter === id ? "true" : "false",
-            text: label,
-          }));
-          addChip("all", "All");
-          presentCats.forEach((c) => addChip(c, c.charAt(0).toUpperCase() + c.slice(1)));
-          wrap.append(chips);
-        }
+      if (mode !== "category") {
+        const catChips = renderCatChips(payload.availableCats);
+        if (catChips) wrap.append(catChips);
       }
+      const extChips = renderExtChips(payload.availableExts);
+      if (extChips) wrap.append(extChips);
 
-      const shown = filteredCollectionRows(payload.files);
       sizes = new Map();
-      if (!shown.length) {
+      if (!rawItems.length) {
         wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: "No files match your filter" }),
-          h("span", { text: "Try clearing the search or picking another type." }),
+          h("strong", { text: searchTerm || extFilter !== "all" || typeFilter !== "all" ? "No files match these filters" : "Nothing matches yet" }),
+          h("span", { text: searchTerm || extFilter !== "all" || typeFilter !== "all" ? "Try clearing your search or selecting All types." : (status && status.scanning ? "Still measuring this folder." : "You're all clear here.") }),
         ]));
       } else {
-        const list = h("div", { class: "list", role: "listbox", "aria-multiselectable": "true", "aria-label": payload.title });
-        shown.forEach((item) => list.append(rowEl(item)));
+        const list = h("div", { class: "list", id: "active-list", role: "listbox", "aria-multiselectable": "true", "aria-label": title });
+        rawItems.forEach((item) => list.append(rowEl(item)));
         wrap.append(list);
+        const sent = buildSentinel();
+        if (sent) wrap.append(sent);
       }
-      if (payload.shown < payload.total) {
-        wrap.append(h("p", { class: "hint", text: "Showing top " + payload.shown + " of " + payload.total + " items (" + payload.order + ")." }));
-      }
-      wrap.append(h("p", { class: "hint desktop-hint", text: "Shift+click selects a range · Delete moves to Trash · Ctrl+Z undoes." }));
+      wrap.append(h("p", { class: "hint", text: "Tap any thumbnail to preview media, view exact path, or copy file details." }));
       return wrap;
     }
 
     function duplicatesView() {
       const wrap = document.createDocumentFragment();
       wrap.append(h("button", { type: "button", class: "back-link", "data-act": "nav", "data-to": "cleanup" }, [
-        svgEl('<polyline points="15 18 9 12 15 6"/>', 16),
-        h("span", { text: "Cleanup" }),
+        svgEl('<polyline points="15 18 9 12 15 6"/>', 16), h("span", { text: "Cleanup" }),
       ]));
       const scanning = payload ? payload.scanning : (status && status.dupesScanning);
       wrap.append(h("div", { class: "view-head" }, [
         h("h2", { text: "Exact duplicates" }),
-        h("p", { class: "lead", text: "Verified byte-for-byte with SHA-256 on your device. Only files 256 KB or larger are compared." }),
+        h("p", { class: "lead", text: payload && payload.totalGroups
+          ? fmt(payload.totalWastedBytes) + " reclaimable across " + payload.totalGroups + (payload.totalGroups === 1 ? " group" : " groups") + " (SHA-256 verified)."
+          : "Verified byte-for-byte with SHA-256 on your device." }),
       ]));
 
       const groups = payload && payload.groups ? payload.groups : [];
-      const topActions = h("div", { class: "toolbar" }, [
-        h("button", { type: "button", class: "btn sm", "data-act": "scan-dupes", disabled: scanning ? "" : null, text: scanning ? "Scanning…" : "Rescan duplicates" }),
-      ]);
+      wrap.append(h("div", { class: "toolbar" }, [
+        h("div", { class: "search-box" }, [
+          svgEl('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15),
+          h("input", { type: "search", id: "filter-search", placeholder: "Filter duplicates…", value: searchTerm, "aria-label": "Filter duplicates" }),
+        ]),
+        buildSortSelect("duplicates"),
+        h("button", { type: "button", class: "btn sm", "data-act": "scan-dupes", disabled: scanning ? "" : null, text: scanning ? "Scanning…" : "Rescan" }),
+      ]));
       if (groups.length) {
-        topActions.append(
-          h("button", { type: "button", class: "btn sm", "data-act": "dupe-select", "data-keep": "oldest", text: "Keep oldest" }),
-          h("button", { type: "button", class: "btn sm", "data-act": "dupe-select", "data-keep": "newest", text: "Keep newest" })
-        );
+        wrap.append(h("div", { class: "chips", style: "flex-wrap:wrap;overflow-x:visible", role: "group", "aria-label": "Quick duplicate actions" }, [
+          h("button", { type: "button", class: "chip", "data-act": "dupe-select", "data-keep": "oldest", text: "Select extras (keep oldest)" }),
+          h("button", { type: "button", class: "chip", "data-act": "dupe-select", "data-keep": "newest", text: "Select extras (keep newest)" }),
+        ]));
       }
-      wrap.append(topActions);
+      const extChips = payload ? renderExtChips(payload.availableExts) : null;
+      if (extChips) wrap.append(extChips);
 
       if (scanning && !groups.length) {
-        wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: "Comparing files locally…" }),
-          h("span", { text: "Checking file sizes, edge blocks, and SHA-256 digests." }),
-        ]));
+        wrap.append(h("div", { class: "empty-state" }, [h("strong", { text: "Comparing files locally…" }), h("span", { text: "Checking file sizes, edge blocks, and SHA-256 digests." })]));
         return wrap;
       }
       if (!groups.length) {
-        wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: "No exact duplicates found" }),
-          h("span", { text: "Every file 256 KB and larger has unique content." }),
-        ]));
+        wrap.append(h("div", { class: "empty-state" }, [h("strong", { text: searchTerm || extFilter !== "all" ? "No matching duplicate groups" : "No exact duplicates found" }), h("span", { text: "Every file 256 KB and larger has unique content." })]));
         return wrap;
       }
 
-      wrap.append(h("p", { class: "lead", style: "margin-bottom:12px", text: fmt(payload.totalWastedBytes) + " reclaimable across " + payload.totalGroups + (payload.totalGroups === 1 ? " group" : " groups") + " (" + payload.totalExtraFiles + " extra copies)." }));
-
       sizes = new Map();
+      const box = h("div", { id: "active-list" });
       const visibleGroups = proState.isPro ? groups : groups.slice(0, FREE_DUPE_GROUPS);
       visibleGroups.forEach((group, idx) => {
         const card = h("div", { class: "dupe-group" }, [
           h("div", { class: "dupe-head" }, [
-            h("span", { text: "Group " + (idx + 1) + " · " + group.files.length + " identical copies · " + fmt(group.bytes) + " each" }),
+            h("span", { text: "Group " + (idx + 1) + " · " + group.files.length + " copies · " + fmt(group.bytes) + " each" }),
             h("span", { class: "dupe-waste", text: "Save " + fmt(group.wastedBytes) }),
           ]),
         ]);
         const list = h("div", { role: "listbox", "aria-multiselectable": "true", "aria-label": "Duplicate group " + (idx + 1) });
-        group.files.forEach((file, fIdx) => {
-          list.append(rowEl(file, { copyBadge: fIdx === 0 ? "keep" : "extra" }));
-        });
+        group.files.forEach((file, fIdx) => list.append(rowEl(file, { copyBadge: fIdx === 0 ? "keep" : "extra" })));
         card.append(list);
-        wrap.append(card);
+        box.append(card);
       });
+      wrap.append(box);
 
-      if (!proState.isPro && groups.length > FREE_DUPE_GROUPS) {
-        const hiddenCount = groups.length - FREE_DUPE_GROUPS;
+      if (proState.isPro) {
+        const sent = buildSentinel();
+        if (sent) wrap.append(sent);
+      } else if ((payload.total || groups.length) > FREE_DUPE_GROUPS) {
+        const hiddenCount = (payload.total || groups.length) - FREE_DUPE_GROUPS;
         wrap.append(h("div", { class: "card pro-card" }, [
           h("div", { class: "pro-title", text: hiddenCount + " more duplicate " + (hiddenCount === 1 ? "group" : "groups") + " found" }),
-          h("p", { class: "lead", text: "Upgrade to Kept Pro to unlock all duplicate groups and one-tap cleanup across your entire phone." }),
-          h("div", { class: "pro-actions" }, [
-            h("button", { type: "button", class: "btn primary sm", "data-act": "open-pro", text: "Unlock Kept Pro" }),
-          ]),
+          h("p", { class: "lead", text: "Upgrade to Kept Pro to unlock all duplicate groups and one-tap cleanup." }),
+          h("div", { class: "pro-actions" }, [h("button", { type: "button", class: "btn primary sm", "data-act": "open-pro", text: "Unlock Kept Pro" })]),
         ]));
       }
       return wrap;
@@ -2315,19 +1854,17 @@
         const nav = h("div", { class: "crumbs", role: "navigation", "aria-label": "Breadcrumbs" });
         crumbs.forEach((crumb, index) => {
           if (index) nav.append(h("span", { class: "sep", text: "/", "aria-hidden": "true" }));
-          nav.append(h("button", { type: "button", "data-act": "crumb", "data-path": crumb.path, text: crumb.name }));
+          nav.append(h("button", { type: "button", "data-act": "crumb", "data-path": crumb.path, text: index === 0 ? shortRoot(crumb.path) : crumb.name }));
         });
         wrap.append(nav);
+        const curName = crumbs.length === 1 ? shortRoot(crumbs[0].path) : crumbs[crumbs.length - 1].name;
         wrap.append(h("div", { class: "view-head" }, [
-          h("h2", { text: crumbs[crumbs.length - 1].name }),
-          h("p", { class: "lead", text: payload.dirTotalBytes ? fmt(payload.dirTotalBytes) + " in this folder · " + filesLabel(payload.entries.length) : filesLabel(payload.entries.length) }),
+          h("h2", { text: curName }),
+          h("p", { class: "lead", text: payload.dirTotalBytes ? fmt(payload.dirTotalBytes) + " in this folder · " + filesLabel(payload.total || payload.entries.length) : filesLabel(payload.total || payload.entries.length) }),
         ]));
       }
       if (!payload) {
-        wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: "Unable to read folder" }),
-          h("span", { text: message || "Check storage access and try again." }),
-        ]));
+        wrap.append(h("div", { class: "empty-state" }, [h("strong", { text: "Unable to read folder" }), h("span", { text: message || "Check storage access and try again." })]));
         return wrap;
       }
 
@@ -2336,31 +1873,25 @@
           svgEl('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15),
           h("input", { type: "search", id: "filter-search", placeholder: "Filter folder…", value: searchTerm, "aria-label": "Filter folder" }),
         ]),
-        h("select", { class: "select-pill", id: "file-sort-select", "aria-label": "Sort folder" }, [
-          h("option", { value: "size", text: "Largest first", selected: fileSort === "size" ? "" : null }),
-          h("option", { value: "oldest", text: "Oldest first", selected: fileSort === "oldest" ? "" : null }),
-          h("option", { value: "name", text: "Name A–Z", selected: fileSort === "name" ? "" : null }),
-        ]),
+        buildSortSelect("files"),
+        h("button", { type: "button", class: "btn sm", "data-act": "select-shown", text: "Select shown" }),
       ]));
-
-      const q = searchTerm.trim().toLowerCase();
-      const entries = q
-        ? payload.entries.filter((e) => e.name.toLowerCase().includes(q))
-        : payload.entries;
+      const extChips = renderExtChips(payload.availableExts);
+      if (extChips) wrap.append(extChips);
 
       sizes = new Map();
+      const entries = payload.entries || [];
       if (!entries.length) {
-        wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: q ? "No matching items" : "This folder is empty" }),
-        ]));
+        wrap.append(h("div", { class: "empty-state" }, [h("strong", { text: searchTerm || extFilter !== "all" ? "No matching items" : "This folder is empty" })]));
       } else {
-        const list = h("div", { class: "list", role: "listbox", "aria-multiselectable": "true", "aria-label": "Files" });
+        const list = h("div", { class: "list", id: "active-list", role: "listbox", "aria-multiselectable": "true", "aria-label": "Files" });
         const maxB = payload.maxBytes || 0;
-        entries.forEach((entry) => list.append(rowEl({ ...entry, place: entry.isDir ? "Folder" : "" }, { maxBytes: maxB })));
+        entries.forEach((entry) => list.append(rowEl(entry, { maxBytes: maxB })));
         wrap.append(list);
+        const sent = buildSentinel();
+        if (sent) wrap.append(sent);
       }
       if (payload.truncated) wrap.append(h("p", { class: "hint", text: "Showing the first 2,000 items in this folder." }));
-      wrap.append(h("p", { class: "hint desktop-hint", text: "Click a folder to open · Backspace goes up · Delete moves to Trash." }));
       return wrap;
     }
 
@@ -2369,32 +1900,39 @@
       const items = payload && payload.items ? payload.items : [];
       wrap.append(h("div", { class: "view-head" }, [
         h("h2", { text: "Trash" }),
-        h("p", { class: "lead", text: items.length ? fmt(payload.bytes) + " waiting here · Put files back anytime or delete forever." : "Files stay here safely until you delete them forever." }),
+        h("p", { class: "lead", text: items.length || (payload && payload.total) ? fmt(payload.bytes) + " waiting here · Put files back anytime or delete forever." : "Files stay here safely until you delete them forever." }),
       ]));
-      if (!items.length) {
-        wrap.append(h("div", { class: "empty-state" }, [
-          h("strong", { text: "Trash is empty" }),
-          h("span", { text: "Nothing is deleted permanently without a second confirmation." }),
-        ]));
+      if (!items.length && !searchTerm && extFilter === "all") {
+        wrap.append(h("div", { class: "empty-state" }, [h("strong", { text: "Trash is empty" }), h("span", { text: "Nothing is deleted permanently without a second confirmation." })]));
         return wrap;
       }
       wrap.append(h("div", { class: "toolbar" }, [
-        h("button", { type: "button", class: "btn sm", "data-act": "select-shown", text: "Select all" }),
+        h("div", { class: "search-box" }, [
+          svgEl('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 15),
+          h("input", { type: "search", id: "filter-search", placeholder: "Filter Trash…", value: searchTerm, "aria-label": "Filter Trash" }),
+        ]),
+        buildSortSelect("trash"),
+        h("button", { type: "button", class: "btn sm", "data-act": "select-shown", text: "Select shown" }),
         h("button", { type: "button", class: "btn danger sm", "data-act": "empty-trash", text: "Empty trash" }),
       ]));
+      const extChips = payload ? renderExtChips(payload.availableExts) : null;
+      if (extChips) wrap.append(extChips);
+
       sizes = new Map();
-      const list = h("div", { class: "list", role: "listbox", "aria-multiselectable": "true", "aria-label": "Trash" });
-      items.forEach((item) => {
-        list.append(rowEl({
-          id: item.id,
-          name: item.name,
-          place: item.place ? "Was in " + item.place : "",
-          bytes: item.bytes,
-          isDir: item.isDir,
-          category: item.isDir ? "bundle" : "other",
-        }, { hideInfo: true }));
-      });
-      wrap.append(list);
+      if (!items.length) {
+        wrap.append(h("div", { class: "empty-state" }, [h("strong", { text: "No matching items in Trash" })]));
+      } else {
+        const list = h("div", { class: "list", id: "active-list", role: "listbox", "aria-multiselectable": "true", "aria-label": "Trash" });
+        items.forEach((item) => list.append(rowEl({
+          id: item.id, name: item.name, extension: item.extension,
+          place: item.place ? "Was in " + item.place : "", bytes: item.bytes,
+          reason: item.trashedAt ? "Trashed " + formatExactDate(item.trashedAt) : "",
+          isDir: item.isDir, category: item.isDir ? "bundle" : "other",
+        }, { hideInfo: true })));
+        wrap.append(list);
+        const sent = buildSentinel();
+        if (sent) wrap.append(sent);
+      }
       return wrap;
     }
 
@@ -2404,24 +1942,21 @@
         h("h2", { text: "Settings" }),
         h("p", { class: "lead", text: "Customize rules, appearance, protected items, and Kept Pro." }),
       ]));
-
       const stack = h("div", { class: "settings-stack" });
 
-      // Kept Pro Card
       const isPreview = proState.isPro && proState.source === "preview";
       const isOwned = proState.isPro && proState.source !== "preview";
       stack.append(h("section", { class: "card pro-card" }, [
         h("div", { class: "pro-title", text: isOwned ? "Kept Pro active" : (isPreview ? "Kept Pro (Preview mode)" : "Upgrade to Kept Pro") }),
         h("p", { class: "lead", text: isOwned
           ? "Thank you for supporting independent, ad-free software."
-          : (isPreview ? "Preview mode is on so you can test every Pro feature." : "Unlock unlimited duplicates, custom cleanup rules, unlimited protected items, and report exports.") }),
+          : (isPreview ? "Preview mode is on so you can test every Pro feature." : "Unlock unlimited Quick Review, duplicates, custom rules, protected items, and exports.") }),
         h("div", { class: "pro-actions" }, [
           h("button", { type: "button", class: "btn primary sm", "data-act": "open-pro", text: proState.isPro ? "Manage Pro" : "See plans" }),
           proState.billingReady ? h("button", { type: "button", class: "btn sm", "data-act": "restore-pro", text: "Restore purchases" }) : null,
         ]),
       ]));
 
-      // Appearance
       const pref = currentThemePreference();
       const sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       stack.append(h("section", { class: "card" }, [
@@ -2434,65 +1969,32 @@
         ]),
       ]));
 
-      // Custom Cleanup Rules
-      const rules = (configData && configData.rules) ? configData.rules : {
-        heavyBytes: 50 * 1024 * 1024,
-        staleMinBytes: 1024 * 1024,
-        staleDays: 180,
-        bothBytes: 20 * 1024 * 1024,
-        bothDays: 90,
-      };
+      const rules = (configData && configData.rules) ? configData.rules : { heavyBytes: 50 * 1024 * 1024, staleMinBytes: 1024 * 1024, staleDays: 180, bothBytes: 20 * 1024 * 1024, bothDays: 90 };
       const mb = 1024 * 1024;
-      const rulesCard = h("section", { class: "card" }, [
+      stack.append(h("section", { class: "card" }, [
         h("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px" }, [
-          h("div", {}, [
-            h("div", { class: "setting-title", text: "Cleanup rules" }),
-            h("div", { class: "setting-desc", text: proState.isPro ? "Adjust thresholds to match your storage." : "Pro feature — upgrade to customize thresholds." }),
-          ]),
+          h("div", {}, [h("div", { class: "setting-title", text: "Cleanup rules" }), h("div", { class: "setting-desc", text: proState.isPro ? "Adjust thresholds to match your storage." : "Pro feature — upgrade to customize thresholds." })]),
           !proState.isPro ? h("span", { class: "pro-badge", text: "PRO" }) : null,
         ]),
         h("form", { id: "rules-form" }, [
           h("div", { class: "rule-grid" }, [
-            h("div", { class: "field" }, [
-              h("label", { for: "r-heavy", text: "Heavy (MB)" }),
-              h("input", { id: "r-heavy", type: "number", min: "1", max: "5000", value: String(Math.round(rules.heavyBytes / mb)), disabled: proState.isPro ? null : "" }),
-            ]),
-            h("div", { class: "field" }, [
-              h("label", { for: "r-stale-mb", text: "Stale min size (MB)" }),
-              h("input", { id: "r-stale-mb", type: "number", min: "1", max: "500", value: String(Math.max(1, Math.round(rules.staleMinBytes / mb))), disabled: proState.isPro ? null : "" }),
-            ]),
-            h("div", { class: "field" }, [
-              h("label", { for: "r-stale-days", text: "Stale after (days)" }),
-              h("input", { id: "r-stale-days", type: "number", min: "7", max: "3650", value: String(rules.staleDays), disabled: proState.isPro ? null : "" }),
-            ]),
-            h("div", { class: "field" }, [
-              h("label", { for: "r-both-mb", text: "Heavy & stale (MB)" }),
-              h("input", { id: "r-both-mb", type: "number", min: "1", max: "5000", value: String(Math.round(rules.bothBytes / mb)), disabled: proState.isPro ? null : "" }),
-            ]),
-            h("div", { class: "field" }, [
-              h("label", { for: "r-both-days", text: "Heavy & stale (days)" }),
-              h("input", { id: "r-both-days", type: "number", min: "7", max: "3650", value: String(rules.bothDays), disabled: proState.isPro ? null : "" }),
-            ]),
+            h("div", { class: "field" }, [h("label", { for: "r-heavy", text: "Heavy (MB)" }), h("input", { id: "r-heavy", type: "number", min: "1", max: "5000", value: String(Math.round(rules.heavyBytes / mb)), disabled: proState.isPro ? null : "" })]),
+            h("div", { class: "field" }, [h("label", { for: "r-stale-mb", text: "Stale min size (MB)" }), h("input", { id: "r-stale-mb", type: "number", min: "1", max: "500", value: String(Math.max(1, Math.round(rules.staleMinBytes / mb))), disabled: proState.isPro ? null : "" })]),
+            h("div", { class: "field" }, [h("label", { for: "r-stale-days", text: "Stale after (days)" }), h("input", { id: "r-stale-days", type: "number", min: "7", max: "3650", value: String(rules.staleDays), disabled: proState.isPro ? null : "" })]),
+            h("div", { class: "field" }, [h("label", { for: "r-both-mb", text: "Heavy & stale (MB)" }), h("input", { id: "r-both-mb", type: "number", min: "1", max: "5000", value: String(Math.round(rules.bothBytes / mb)), disabled: proState.isPro ? null : "" })]),
+            h("div", { class: "field" }, [h("label", { for: "r-both-days", text: "Heavy & stale (days)" }), h("input", { id: "r-both-days", type: "number", min: "7", max: "3650", value: String(rules.bothDays), disabled: proState.isPro ? null : "" })]),
           ]),
           h("div", { class: "pro-actions" }, [
-            proState.isPro
-              ? h("button", { type: "submit", class: "btn primary sm", text: "Save rules" })
-              : h("button", { type: "button", class: "btn primary sm", "data-act": "open-pro", text: "Unlock custom rules" }),
-            proState.isPro && configData && configData.isCustom
-              ? h("button", { type: "button", class: "btn sm", "data-act": "reset-rules", text: "Reset defaults" })
-              : null,
+            proState.isPro ? h("button", { type: "submit", class: "btn primary sm", text: "Save rules" }) : h("button", { type: "button", class: "btn primary sm", "data-act": "open-pro", text: "Unlock custom rules" }),
+            proState.isPro && configData && configData.isCustom ? h("button", { type: "button", class: "btn sm", "data-act": "reset-rules", text: "Reset defaults" }) : null,
           ]),
         ]),
-      ]);
-      stack.append(rulesCard);
+      ]));
 
-      // Protected Items
       const protectedItems = (configData && configData.protected) ? configData.protected : [];
       const protCard = h("section", { class: "card" }, [
         h("div", { class: "setting-title", text: "Protected items (Kept Safe)" }),
-        h("div", { class: "setting-desc", text: proState.isPro
-          ? "Protected files never appear in cleanup piles and cannot be moved to Trash."
-          : protectedItems.length + " of " + FREE_PROTECT_LIMIT + " free slots used. Pro gives unlimited protection." }),
+        h("div", { class: "setting-desc", text: proState.isPro ? "Protected files never appear in cleanup piles and cannot be moved to Trash." : protectedItems.length + " of " + FREE_PROTECT_LIMIT + " free slots used. Pro gives unlimited protection." }),
       ]);
       if (protectedItems.length) {
         const list = h("div", { style: "margin-top:8px" });
@@ -2507,40 +2009,27 @@
         });
         protCard.append(list);
       } else {
-        protCard.append(h("p", { class: "hint", text: "Open any file's info panel (i) and tap \"Keep safe\" to protect it." }));
+        protCard.append(h("p", { class: "hint", text: "Tap any thumbnail or \"Keep safe\" inside Quick Review to protect important files." }));
       }
       stack.append(protCard);
 
-      // Storage source (Android only)
       if (bridge) {
         const isDemo = bridge.isDemoMode && bridge.isDemoMode();
         stack.append(h("section", { class: "card" }, [
           h("div", { class: "setting-row" }, [
-            h("div", {}, [
-              h("div", { class: "setting-title", text: "Storage source" }),
-              h("div", { class: "setting-desc", text: isDemo ? "Currently viewing sample files." : "Currently scanning phone storage." }),
-            ]),
-            isDemo
-              ? h("button", { type: "button", class: "btn primary sm", "data-act": "request-access", text: "Phone storage" })
-              : h("button", { type: "button", class: "btn sm", "data-act": "open-sample", text: "Sample folder" }),
+            h("div", {}, [h("div", { class: "setting-title", text: "Storage source" }), h("div", { class: "setting-desc", text: isDemo ? "Currently viewing sample files." : "Currently scanning phone storage." })]),
+            isDemo ? h("button", { type: "button", class: "btn primary sm", "data-act": "request-access", text: "Phone storage" }) : h("button", { type: "button", class: "btn sm", "data-act": "open-sample", text: "Sample folder" }),
           ]),
         ]));
       }
 
-      // Export & Privacy
       stack.append(h("section", { class: "card" }, [
         h("div", { class: "setting-row" }, [
-          h("div", {}, [
-            h("div", { class: "setting-title", text: "Export storage report" }),
-            h("div", { class: "setting-desc", text: "Download or share a JSON summary of piles, types, and duplicates." }),
-          ]),
+          h("div", {}, [h("div", { class: "setting-title", text: "Export storage report" }), h("div", { class: "setting-desc", text: "Download or share a JSON summary of Smart Cleanup, piles, and duplicates." })]),
           h("button", { type: "button", class: "btn sm", "data-act": "export-report", text: proState.isPro ? "Export" : "Pro" }),
         ]),
         h("div", { class: "setting-row" }, [
-          h("div", {}, [
-            h("div", { class: "setting-title", text: "Privacy & version" }),
-            h("div", { class: "setting-desc", text: "Zero ads, zero analytics, zero cloud uploads. Everything runs locally on your device. Version " + ((status && status.version) || "0.2.0") + "." }),
-          ]),
+          h("div", {}, [h("div", { class: "setting-title", text: "Privacy & version" }), h("div", { class: "setting-desc", text: "Zero ads, zero analytics, zero cloud uploads. Everything runs locally on your device. Version " + ((status && status.version) || "0.3.1") + "." })]),
         ]),
       ]));
 
@@ -2548,13 +2037,15 @@
       return wrap;
     }
 
-    function renderMain() {
+    function renderMain(keepFocusSearch) {
       const main = document.getElementById("main");
       const nodes = [];
       if (message) nodes.push(h("div", { class: "alert", role: "alert", text: message }));
       let body;
-      if (view.kind === "pile") body = collectionView(false);
-      else if (view.kind === "category") body = collectionView(true);
+      if (view.kind === "smart") body = collectionView("smart");
+      else if (view.kind === "cluster") body = collectionView("cluster");
+      else if (view.kind === "pile") body = collectionView("pile");
+      else if (view.kind === "category") body = collectionView("category");
       else if (view.kind === "duplicates") body = duplicatesView();
       else if (view.kind === "files") body = filesView();
       else if (view.kind === "trash") body = trashView();
@@ -2566,37 +2057,98 @@
         if (!document.querySelector(".row[data-path='" + CSS.escape(key) + "']")) selected.delete(key);
       }
       paintSelection();
+      attachSentinelObserver();
+      if (keepFocusSearch) {
+        const inp = document.getElementById("filter-search");
+        if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_) {} }
+      }
     }
 
-    async function loadView() {
+    async function loadView(opts = {}) {
       view = readRoute();
       paintNav();
+      const limit = pageLimitFor(view.kind);
+      pager = { offset: 0, limit, hasMore: false, loading: false, total: 0 };
       try {
-        if (view.kind === "pile") {
-          payload = await api("GET", "/api/pile/" + encodeURIComponent(view.id));
-        } else if (view.kind === "category") {
-          payload = await api("GET", "/api/category/" + encodeURIComponent(view.id));
-        } else if (view.kind === "duplicates") {
-          payload = await api("GET", "/api/duplicates");
-        } else if (view.kind === "files") {
-          const params = new URLSearchParams();
-          if (view.path) params.set("path", view.path);
-          params.set("sort", fileSort);
-          payload = await api("GET", "/api/list?" + params.toString());
-        } else if (view.kind === "trash") {
-          payload = await api("GET", "/api/trash");
+        if (view.kind === "cleanup") {
+          smartSummary = await api("GET", "/api/smart?limit=1");
+          payload = null;
         } else if (view.kind === "settings") {
           configData = await api("GET", "/api/config");
           payload = null;
         } else {
-          payload = null;
+          const url = endpointFor(view, 0, limit);
+          payload = await api("GET", url);
+          if (view.kind === "smart") smartSummary = payload;
+          const items = payload.items || payload.files || payload.entries || payload.groups || [];
+          pager.offset = items.length;
+          pager.total = payload.total != null ? payload.total : items.length;
+          pager.hasMore = !!payload.hasMore;
         }
         if (!message || view.kind === "cleanup") message = null;
       } catch (error) {
         payload = null;
         message = error.message;
       }
-      renderMain();
+      renderMain(!!opts.keepFocusSearch);
+    }
+
+    async function loadMore() {
+      if (pager.loading || !pager.hasMore) return;
+      const listEl = document.getElementById("active-list");
+      if (!listEl) return;
+      pager.loading = true;
+      const sentBtn = document.querySelector("#load-more-sentinel button");
+      if (sentBtn) { sentBtn.disabled = true; sentBtn.textContent = "Loading more…"; }
+      try {
+        const url = endpointFor(view, pager.offset, pager.limit);
+        const next = await api("GET", url);
+        const more = next.items || next.files || next.entries || next.groups || [];
+        if (view.kind === "duplicates") {
+          const baseIdx = (payload.groups || []).length;
+          more.forEach((group, i) => {
+            const card = h("div", { class: "dupe-group" }, [
+              h("div", { class: "dupe-head" }, [
+                h("span", { text: "Group " + (baseIdx + i + 1) + " · " + group.files.length + " copies · " + fmt(group.bytes) + " each" }),
+                h("span", { class: "dupe-waste", text: "Save " + fmt(group.wastedBytes) }),
+              ]),
+            ]);
+            const sub = h("div", { role: "listbox", "aria-multiselectable": "true" });
+            group.files.forEach((file, fIdx) => sub.append(rowEl(file, { copyBadge: fIdx === 0 ? "keep" : "extra" })));
+            card.append(sub);
+            listEl.append(card);
+          });
+          payload.groups = (payload.groups || []).concat(more);
+        } else if (view.kind === "trash") {
+          more.forEach((item) => listEl.append(rowEl({
+            id: item.id, name: item.name, extension: item.extension,
+            place: item.place ? "Was in " + item.place : "", bytes: item.bytes,
+            reason: item.trashedAt ? "Trashed " + formatExactDate(item.trashedAt) : "",
+            isDir: item.isDir, category: item.isDir ? "bundle" : "other",
+          }, { hideInfo: true })));
+          payload.items = (payload.items || []).concat(more);
+        } else {
+          const maxB = view.kind === "files" ? (payload.maxBytes || 0) : 0;
+          more.forEach((item) => listEl.append(rowEl(item, { maxBytes: maxB })));
+          if (payload.items) payload.items = payload.items.concat(more);
+          if (payload.files) payload.files = payload.files.concat(more);
+          if (payload.entries) payload.entries = payload.entries.concat(more);
+        }
+        pager.offset += more.length;
+        pager.total = next.total != null ? next.total : pager.total;
+        pager.hasMore = !!next.hasMore;
+        const oldSent = document.getElementById("load-more-sentinel");
+        const newSent = buildSentinel();
+        if (oldSent) {
+          if (newSent) oldSent.replaceWith(newSent);
+          else oldSent.remove();
+        }
+        attachSentinelObserver();
+      } catch (err) {
+        showToast(err.message, false);
+      } finally {
+        pager.loading = false;
+      }
     }
 
     async function refreshStatus() {
@@ -2609,11 +2161,7 @@
     function startPoll() {
       if (poll) return;
       poll = setInterval(async () => {
-        if (!status || (!status.scanning && !status.dupesScanning)) {
-          clearInterval(poll);
-          poll = null;
-          return;
-        }
+        if (!status || (!status.scanning && !status.dupesScanning)) { clearInterval(poll); poll = null; return; }
         try {
           const prevScan = status.scanning;
           const prevDupes = status.dupesScanning;
@@ -2622,15 +2170,9 @@
           paintNav();
           const finishedScan = prevScan && !status.scanning;
           const finishedDupes = prevDupes && !status.dupesScanning;
-          if (!status.scanning && !status.dupesScanning) {
-            clearInterval(poll);
-            poll = null;
-          }
-          if (finishedScan || finishedDupes) {
-            await loadView();
-          } else if (view.kind === "cleanup") {
-            renderMain();
-          }
+          if (!status.scanning && !status.dupesScanning) { clearInterval(poll); poll = null; }
+          if (finishedScan || finishedDupes) await loadView();
+          else if (view.kind === "cleanup") renderMain();
         } catch (_) {}
       }, 450);
     }
@@ -2645,24 +2187,32 @@
       for (let i = lo; i <= hi; i += 1) selected.add(rows[i].dataset.path);
     }
 
-    async function movePathsToTrash(paths) {
-      if (busy || !paths.length) return;
+    async function movePathsToTrash(paths, silent) {
+      if (busy || !paths.length) return { moved: [], errors: [] };
       busy = true;
       paintBar();
       try {
         const data = await api("POST", "/api/trash", { paths });
-        lastUndo = (data.moved || []).map((item) => item.id);
+        const moved = data.moved || [];
+        const errors = data.errors || [];
+        if (moved.length) {
+          lastUndo = moved.map((item) => item.id);
+          notifyAndroidMedia(moved.map((item) => item.path).filter(Boolean));
+        }
         selected.clear();
-        message = data.errors && data.errors.length ? data.errors.join(" ") : null;
-        if (data.moved && data.moved.length) {
-          const count = data.moved.length;
-          showToast("Moved " + count + (count === 1 ? " item" : " items") + " to Trash", true);
+        message = errors.length ? errors.join(" ") : null;
+        if (!silent) {
+          if (moved.length) showToast("Moved " + moved.length + (moved.length === 1 ? " item" : " items") + " to Trash", true);
+          else if (errors.length) showToast(errors[0], false);
         }
         await refreshStatus();
         await loadView();
+        return { moved, errors };
       } catch (error) {
         message = error.message;
+        if (!silent) showToast(error.message, false);
         renderMain();
+        return { moved: [], errors: [error.message] };
       } finally {
         busy = false;
         paintBar();
@@ -2674,19 +2224,17 @@
       busy = true;
       try {
         const data = await api("POST", "/api/restore", { ids: lastUndo });
+        notifyAndroidMedia(data.restoredPaths || []);
         lastUndo = [];
         hideToast();
         message = data.errors && data.errors.length ? data.errors.join(" ") : null;
-        showToast("Restored from Trash", false);
+        if (data.errors && data.errors.length) showToast(data.errors[0], false);
+        else showToast("Restored from Trash", false);
         await refreshStatus();
         await loadView();
       } catch (error) {
-        message = error.message;
-        renderMain();
-      } finally {
-        busy = false;
-        paintBar();
-      }
+        message = error.message; showToast(error.message, false); renderMain();
+      } finally { busy = false; paintBar(); }
     }
 
     async function putBack() {
@@ -2694,49 +2242,42 @@
       busy = true;
       try {
         const data = await api("POST", "/api/restore", { ids: [...selected] });
+        notifyAndroidMedia(data.restoredPaths || []);
         const count = (data.restored || []).length;
         selected.clear();
         message = data.errors && data.errors.length ? data.errors.join(" ") : null;
         if (count) showToast("Put back " + count + (count === 1 ? " item" : " items"), false);
+        else if (data.errors && data.errors.length) showToast(data.errors[0], false);
         await refreshStatus();
         await loadView();
       } catch (error) {
-        message = error.message;
-        renderMain();
-      } finally {
-        busy = false;
-        paintBar();
-      }
+        message = error.message; showToast(error.message, false); renderMain();
+      } finally { busy = false; paintBar(); }
     }
 
     async function destroyNow(ids) {
       if (busy) return;
       busy = true;
       try {
-        const data = ids && ids.length
-          ? await api("POST", "/api/trash/delete", { ids })
-          : await api("POST", "/api/trash/empty", {});
+        const data = ids && ids.length ? await api("POST", "/api/trash/delete", { ids }) : await api("POST", "/api/trash/empty", {});
         selected.clear();
         lastUndo = [];
         message = data.errors && data.errors.length ? data.errors.join(" ") : null;
-        if (data.removed > 0) {
-          showToast("Deleted forever · freed " + fmt(data.freedBytes || 0), false);
-        }
+        if (data.removed > 0) showToast("Deleted forever · freed " + fmt(data.freedBytes || 0), false);
+        else if (data.errors && data.errors.length) showToast(data.errors[0], false);
         await refreshStatus();
         await loadView();
       } catch (error) {
-        message = error.message;
-        renderMain();
-      } finally {
-        busy = false;
-        paintBar();
-      }
+        message = error.message; showToast(error.message, false); renderMain();
+      } finally { busy = false; paintBar(); }
     }
 
     function typing(event) {
       const tag = event.target && event.target.tagName;
       return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
     }
+
+    function resetFilters() { searchTerm = ""; typeFilter = "all"; extFilter = "all"; }
 
     async function onClick(event) {
       const actNode = event.target.closest("[data-act]");
@@ -2745,56 +2286,65 @@
 
       if (act === "nav") {
         const to = actNode.dataset.to;
-        const hash = to === "files" ? "#/files"
-          : to === "trash" ? "#/trash"
-          : to === "settings" ? "#/settings"
-          : "#/";
-        searchTerm = "";
-        typeFilter = "all";
-        sortMode = "default";
+        const hash = to === "files" ? "#/files" : to === "trash" ? "#/trash" : to === "settings" ? "#/settings" : "#/";
+        resetFilters();
         if (location.hash === hash || (hash === "#/" && (location.hash === "" || location.hash === "#/"))) {
-          selected.clear();
-          await loadView();
-        } else {
-          location.hash = hash;
-        }
+          selected.clear(); await loadView();
+        } else location.hash = hash;
         return;
       }
-      if (act === "change-root") {
-        document.getElementById("root-input").value = status ? status.root : "";
-        document.getElementById("root-form").hidden = false;
-        document.getElementById("root-input").focus();
+      if (act === "change-root") { document.getElementById("root-input").value = status ? status.root : ""; document.getElementById("root-form").hidden = false; document.getElementById("root-input").focus(); return; }
+      if (act === "cancel-root") { document.getElementById("root-form").hidden = true; return; }
+      if (act === "rescan") { await api("POST", "/api/rescan", {}); await refreshStatus(); return; }
+      if (act === "open-smart") { resetFilters(); sortMode = "recommended"; location.hash = "#/smart"; return; }
+      if (act === "open-cluster") { resetFilters(); sortMode = "recommended"; location.hash = "#/cluster/" + encodeURIComponent(actNode.dataset.id); return; }
+      if (act === "open-pile") { resetFilters(); sortMode = "recommended"; location.hash = "#/pile/" + encodeURIComponent(actNode.dataset.id); return; }
+      if (act === "open-cat") { resetFilters(); sortMode = "size_desc"; location.hash = "#/category/" + encodeURIComponent(actNode.dataset.id); return; }
+      if (act === "open-dupes") { resetFilters(); location.hash = "#/duplicates"; return; }
+      if (act === "load-more") { await loadMore(); return; }
+      if (act === "copy-path") { await copyToClipboard(actNode.dataset.path); return; }
+      if (act === "open-folder") {
+        document.getElementById("inspector-dialog").close();
+        resetFilters();
+        location.hash = "#/files?path=" + encodeURIComponent(actNode.dataset.path);
         return;
       }
-      if (act === "cancel-root") {
-        document.getElementById("root-form").hidden = true;
+      if (act === "start-smart-review") {
+        const data = await api("GET", "/api/smart?limit=100");
+        openQuickReview(data.items || [], "Smart Cleanup Review");
         return;
       }
-      if (act === "rescan") {
-        await api("POST", "/api/rescan", {});
-        await refreshStatus();
+      if (act === "review-current") {
+        const raw = (payload && (payload.items || payload.files)) || [];
+        openQuickReview(raw, (payload && payload.title) || "Quick Review");
         return;
       }
-      if (act === "open-pile") {
-        searchTerm = ""; typeFilter = "all"; sortMode = "default";
-        location.hash = "#/pile/" + encodeURIComponent(actNode.dataset.id);
+      if (act === "close-review") { document.getElementById("review-dialog").close(); return; }
+      if (act === "open-pro-from-review") { document.getElementById("review-dialog").close(); openProDialog(); return; }
+      if (act === "review-skip") { if (reviewState) { reviewState.index += 1; renderReviewCard(); } return; }
+      if (act === "review-keep") {
+        if (!reviewState) return;
+        const item = reviewState.queue[reviewState.index];
+        if (!proState.isPro && status && status.protectedCount >= FREE_PROTECT_LIMIT) { document.getElementById("review-dialog").close(); openProDialog(); return; }
+        try {
+          await api("POST", "/api/protect", { path: item.path, protected: true });
+          reviewState.keptCount += 1;
+          await refreshStatus();
+          reviewState.index += 1;
+          renderReviewCard();
+        } catch (err) { showToast(err.message, false); }
         return;
       }
-      if (act === "open-cat") {
-        searchTerm = ""; typeFilter = "all"; sortMode = "default";
-        location.hash = "#/category/" + encodeURIComponent(actNode.dataset.id);
+      if (act === "review-trash") {
+        if (!reviewState) return;
+        const item = reviewState.queue[reviewState.index];
+        const res = await movePathsToTrash([item.path], true);
+        if (res.moved.length) { reviewState.trashedCount += 1; reviewState.freedBytes += item.bytes || 0; }
+        reviewState.index += 1;
+        renderReviewCard();
         return;
       }
-      if (act === "open-dupes") {
-        location.hash = "#/duplicates";
-        return;
-      }
-      if (act === "scan-dupes") {
-        await api("POST", "/api/duplicates/scan", {});
-        await refreshStatus();
-        await loadView();
-        return;
-      }
+      if (act === "scan-dupes") { await api("POST", "/api/duplicates/scan", {}); await refreshStatus(); await loadView(); return; }
       if (act === "dupe-select") {
         if (!proState.isPro) { openProDialog(); return; }
         const keep = actNode.dataset.keep;
@@ -2803,167 +2353,76 @@
         groups.forEach((g) => {
           const ordered = g.files.slice().sort((a, b) => (a.modified || 0) - (b.modified || 0));
           const skipIdx = keep === "newest" ? ordered.length - 1 : 0;
-          ordered.forEach((f, idx) => {
-            if (idx !== skipIdx) selected.add(f.path);
-          });
+          ordered.forEach((f, idx) => { if (idx !== skipIdx) selected.add(f.path); });
         });
         paintSelection();
         return;
       }
-      if (act === "crumb") {
-        searchTerm = "";
-        location.hash = "#/files?path=" + encodeURIComponent(actNode.dataset.path);
-        return;
-      }
-      if (act === "type-filter") {
-        typeFilter = actNode.dataset.cat;
-        renderMain();
-        return;
-      }
-      if (act === "select-shown") {
-        selected.clear();
-        document.querySelectorAll(".row").forEach((row) => selected.add(row.dataset.path));
-        anchor = null;
-        paintSelection();
-        return;
-      }
-      if (act === "clear-sel") {
-        selected.clear();
-        paintSelection();
-        return;
-      }
+      if (act === "crumb") { resetFilters(); location.hash = "#/files?path=" + encodeURIComponent(actNode.dataset.path); return; }
+      if (act === "type-filter") { typeFilter = actNode.dataset.cat; extFilter = "all"; await loadView(); return; }
+      if (act === "ext-filter") { extFilter = actNode.dataset.ext; await loadView(); return; }
+      if (act === "select-shown") { selected.clear(); document.querySelectorAll(".row").forEach((row) => selected.add(row.dataset.path)); anchor = null; paintSelection(); return; }
+      if (act === "clear-sel") { selected.clear(); paintSelection(); return; }
       if (act === "hide-toast") { hideToast(); return; }
       if (act === "undo") { await undo(); return; }
-      if (act === "trash") { await movePathsToTrash([...selected]); return; }
+      if (act === "trash") { await movePathsToTrash([...selected], false); return; }
       if (act === "restore") { await putBack(); return; }
       if (act === "destroy-selected") {
         const ids = [...selected];
-        const count = ids.length;
-        openConfirm(
-          "Delete " + count + (count === 1 ? " item" : " items") + " forever?",
-          "These files will be permanently removed from this device and cannot be undone.",
-          () => destroyNow(ids)
-        );
+        openConfirm("Delete " + ids.length + (ids.length === 1 ? " item" : " items") + " forever?", "These files will be permanently removed from this device and cannot be undone.", () => destroyNow(ids));
         return;
       }
       if (act === "empty-trash") {
         const count = status ? status.trashCount : 0;
-        openConfirm(
-          "Empty Trash?",
-          "All " + count + (count === 1 ? " item" : " items") + " (" + fmt(status ? status.trashBytes : 0) + ") will be permanently deleted.",
-          () => destroyNow([])
-        );
+        openConfirm("Empty Trash?", "All " + count + (count === 1 ? " item" : " items") + " (" + fmt(status ? status.trashBytes : 0) + ") will be permanently deleted.", () => destroyNow([]));
         return;
       }
-      if (act === "inspect") {
-        event.stopPropagation();
-        await openInspector(actNode.dataset.path);
-        return;
-      }
-      if (act === "close-inspector") {
-        document.getElementById("inspector-dialog").close();
-        return;
-      }
-      if (act === "inspect-trash") {
-        const target = actNode.dataset.path;
-        document.getElementById("inspector-dialog").close();
-        await movePathsToTrash([target]);
-        return;
-      }
+      if (act === "inspect") { event.stopPropagation(); await openInspector(actNode.dataset.path); return; }
+      if (act === "close-inspector") { document.getElementById("inspector-dialog").close(); return; }
+      if (act === "inspect-trash") { const target = actNode.dataset.path; document.getElementById("inspector-dialog").close(); await movePathsToTrash([target], false); return; }
       if (act === "toggle-protect") {
         const target = actNode.dataset.path;
         const protect = actNode.dataset.next === "1";
-        if (protect && !proState.isPro && status && status.protectedCount >= FREE_PROTECT_LIMIT) {
-          document.getElementById("inspector-dialog").close();
-          openProDialog();
-          return;
-        }
+        if (protect && !proState.isPro && status && status.protectedCount >= FREE_PROTECT_LIMIT) { document.getElementById("inspector-dialog").close(); openProDialog(); return; }
         try {
           await api("POST", "/api/protect", { path: target, protected: protect });
           showToast(protect ? "Protected from cleanup" : "Protection removed", false);
           await refreshStatus();
-          if (document.getElementById("inspector-dialog").open && inspectorPath === target) {
-            await openInspector(target);
-          }
+          if (document.getElementById("inspector-dialog").open && inspectorPath === target) await openInspector(target);
           await loadView();
-        } catch (err) {
-          message = err.message;
-          renderMain();
-        }
+        } catch (err) { message = err.message; showToast(err.message, false); renderMain(); }
         return;
       }
-      if (act === "native-open") {
-        if (bridge && bridge.openFile) bridge.openFile(actNode.dataset.path);
-        return;
-      }
-      if (act === "native-share") {
-        if (bridge && bridge.shareFile) bridge.shareFile(actNode.dataset.path);
-        return;
-      }
-      if (act === "request-access") {
-        if (bridge && bridge.requestStorageAccess) bridge.requestStorageAccess();
-        return;
-      }
-      if (act === "open-sample") {
-        if (bridge && bridge.openSampleMode) bridge.openSampleMode();
-        return;
-      }
+      if (act === "native-open") { if (bridge && bridge.openFile) bridge.openFile(actNode.dataset.path); return; }
+      if (act === "native-share") { if (bridge && bridge.shareFile) bridge.shareFile(actNode.dataset.path); return; }
+      if (act === "request-access") { if (bridge && bridge.requestStorageAccess) bridge.requestStorageAccess(); return; }
+      if (act === "open-sample") { if (bridge && bridge.openSampleMode) bridge.openSampleMode(); return; }
       if (act === "open-pro") { openProDialog(); return; }
       if (act === "close-pro") { document.getElementById("pro-dialog").close(); return; }
       if (act === "buy-pro") {
-        if (bridge && bridge.purchasePro) {
-          const msg = bridge.purchasePro(actNode.dataset.sku);
-          if (msg) showToast(msg, false);
-        } else {
-          showToast("Google Play Billing is active inside the Play Store app.", false);
-        }
+        if (bridge && bridge.purchasePro) { const msg = bridge.purchasePro(actNode.dataset.sku); if (msg) showToast(msg, false); }
+        else showToast("Google Play Billing is active inside the Play Store app.", false);
         return;
       }
-      if (act === "restore-pro") {
-        if (bridge && bridge.restorePurchases) {
-          bridge.restorePurchases();
-          showToast("Checking Google Play purchases…", false);
-        }
-        return;
-      }
+      if (act === "restore-pro") { if (bridge && bridge.restorePurchases) { bridge.restorePurchases(); showToast("Checking Google Play purchases…", false); } return; }
       if (act === "toggle-preview-pro") {
         const next = !(proState.isPro && proState.source === "preview");
-        if (bridge && bridge.setPreviewPro) {
-          bridge.setPreviewPro(next);
-          proState = loadProState();
-        } else {
-          try { localStorage.setItem("kept-pro-preview", next ? "1" : "0"); } catch (_) {}
-          proState = loadProState();
-        }
-        paintProBadge();
-        fillProDialog();
-        renderMain();
+        if (bridge && bridge.setPreviewPro) { bridge.setPreviewPro(next); proState = loadProState(); }
+        else { try { localStorage.setItem("kept-pro-preview", next ? "1" : "0"); } catch (_) {} proState = loadProState(); }
+        paintProBadge(); fillProDialog(); renderMain();
         return;
       }
-      if (act === "theme") {
-        setThemePreference(actNode.dataset.val);
-        return;
-      }
-      if (act === "reset-rules") {
-        configData = await api("POST", "/api/config/rules/reset", {});
-        await refreshStatus();
-        renderMain();
-        showToast("Rules reset to defaults", false);
-        return;
-      }
+      if (act === "theme") { setThemePreference(actNode.dataset.val); return; }
+      if (act === "reset-rules") { configData = await api("POST", "/api/config/rules/reset", {}); await refreshStatus(); renderMain(); showToast("Rules reset to defaults", false); return; }
       if (act === "export-report") {
         if (!proState.isPro) { openProDialog(); return; }
         const report = await api("GET", "/api/export");
         const json = JSON.stringify(report, null, 2);
-        if (bridge && bridge.shareText) {
-          bridge.shareText("Kept Storage Report", json);
-        } else {
+        if (bridge && bridge.shareText) bridge.shareText("Kept Storage Report", json);
+        else {
           const blob = new Blob([json], { type: "application/json" });
           const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "kept-storage-report.json";
-          a.click();
+          const a = document.createElement("a"); a.href = url; a.download = "kept-storage-report.json"; a.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
           showToast("Report downloaded", false);
         }
@@ -2973,40 +2432,32 @@
         const row = actNode.closest(".row");
         if (!row) return;
         const key = row.dataset.path;
-        const isDir = row.dataset.dir === "1";
-        if (isDir && view.kind === "files" && !event.shiftKey) {
-          searchTerm = "";
+        if (row.dataset.dir === "1" && view.kind === "files" && !event.shiftKey) {
+          resetFilters();
           location.hash = "#/files?path=" + encodeURIComponent(key);
           return;
         }
         if (event.shiftKey && anchor) selectRange(anchor, key);
-        else {
-          if (selected.has(key)) selected.delete(key);
-          else selected.add(key);
-          anchor = key;
-        }
+        else { if (selected.has(key)) selected.delete(key); else selected.add(key); anchor = key; }
         paintSelection();
       }
     }
 
-    function onChange(event) {
+    async function onChange(event) {
       const target = event.target;
       if (target.id === "sort-select") {
-        sortMode = target.value;
-        renderMain();
-        return;
-      }
-      if (target.id === "file-sort-select") {
-        fileSort = target.value;
-        loadView();
+        if (view.kind === "files") fileSort = target.value;
+        else if (view.kind === "duplicates") dupeSort = target.value;
+        else if (view.kind === "trash") trashSort = target.value;
+        else sortMode = target.value;
+        await loadView();
         return;
       }
       if (target.type === "checkbox") {
         const row = target.closest(".row");
         if (!row) return;
         const key = row.dataset.path;
-        if (target.checked) selected.add(key);
-        else selected.delete(key);
+        if (target.checked) selected.add(key); else selected.delete(key);
         anchor = key;
         paintSelection();
       }
@@ -3015,13 +2466,8 @@
     document.body.addEventListener("input", (event) => {
       if (event.target && event.target.id === "filter-search") {
         searchTerm = event.target.value;
-        const caret = event.target.selectionStart;
-        renderMain();
-        const next = document.getElementById("filter-search");
-        if (next) {
-          next.focus();
-          try { next.setSelectionRange(caret, caret); } catch (_) {}
-        }
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(() => loadView({ keepFocusSearch: true }), 220);
       }
     });
 
@@ -3033,13 +2479,8 @@
         try {
           await api("POST", "/api/root", { path });
           document.getElementById("root-form").hidden = true;
-          message = null;
-          await refreshStatus();
-          await loadView();
-        } catch (error) {
-          message = error.message;
-          renderMain();
-        }
+          message = null; await refreshStatus(); await loadView();
+        } catch (error) { message = error.message; renderMain(); }
         return;
       }
       if (event.target && event.target.id === "rules-form") {
@@ -3054,64 +2495,37 @@
         };
         try {
           configData = await api("POST", "/api/config/rules", rules);
-          await refreshStatus();
-          renderMain();
-          showToast("Cleanup rules updated", false);
-        } catch (err) {
-          message = err.message;
-          renderMain();
-        }
+          await refreshStatus(); renderMain(); showToast("Cleanup rules updated", false);
+        } catch (err) { message = err.message; renderMain(); }
       }
     });
 
     document.addEventListener("keydown", (event) => {
       if (anyModalOpen()) return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
-        event.preventDefault();
-        undo();
-        return;
-      }
-      if (typing(event)) {
-        if (event.key === "Escape" && event.target.id === "root-input") {
-          document.getElementById("root-form").hidden = true;
-        }
-        return;
-      }
-      if (event.key === "Escape") {
-        selected.clear();
-        paintSelection();
-        return;
-      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey) { event.preventDefault(); undo(); return; }
+      if (typing(event)) { if (event.key === "Escape" && event.target.id === "root-input") document.getElementById("root-form").hidden = true; return; }
+      if (event.key === "Escape") { selected.clear(); paintSelection(); return; }
       if (event.key === "Backspace" && view.kind === "files") {
         event.preventDefault();
         const crumbs = payload && payload.crumbs ? payload.crumbs : [];
-        if (crumbs.length > 1) {
-          location.hash = "#/files?path=" + encodeURIComponent(crumbs[crumbs.length - 2].path);
-        }
+        if (crumbs.length > 1) location.hash = "#/files?path=" + encodeURIComponent(crumbs[crumbs.length - 2].path);
         return;
       }
       if (event.key === "Delete" && view.kind !== "trash" && selected.size > 0) {
-        event.preventDefault();
-        movePathsToTrash([...selected]);
+        event.preventDefault(); movePathsToTrash([...selected], false);
       }
     });
 
     document.body.addEventListener("click", (event) => { onClick(event); });
     document.body.addEventListener("change", onChange);
     window.addEventListener("hashchange", async () => {
-      selected.clear();
-      anchor = null;
-      message = null;
-      hideToast();
+      selected.clear(); anchor = null; message = null; hideToast();
       await loadView();
     });
 
     refreshStatus()
       .then(loadView)
-      .catch((error) => {
-        message = error.message || "Kept isn't responding.";
-        renderMain();
-      });
+      .catch((error) => { message = error.message || "Kept isn't responding."; renderMain(); });
   </script>
 </body>
 </html>

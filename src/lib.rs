@@ -3,6 +3,7 @@
 pub mod config;
 pub mod dupes;
 mod http;
+pub mod rvi;
 mod scan;
 mod trash;
 
@@ -12,6 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub use config::{is_path_protected, AppConfig, Rules};
 pub use dupes::{find_duplicates, DuplicateFile, DuplicateGroup, DuplicateReport, DUPE_MIN_BYTES};
 pub use http::Kept;
+pub use rvi::{assess_entry, build_smart_report, ClutterArchetype, RadarCluster, RviAssessment, SmartItem, SmartReport};
 pub use scan::{
     category_page, disk_space, list_dir, list_dir_with_sizes, measure, scan_path, CategoryStat,
     DiskSpace, Entry, Listing, Scan,
@@ -140,6 +142,111 @@ pub fn is_safe_preview_image(path: &Path) -> Option<&'static str> {
         "gif" => Some("image/gif"),
         "bmp" => Some("image/bmp"),
         _ => None,
+    }
+}
+
+/// Returns `"image"`, `"video"`, or `"audio"` for previewable media files.
+pub fn media_kind(path: &Path) -> Option<&'static str> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())?;
+    match ext.as_str() {
+        "jpg" | "jpeg" | "png" | "webp" | "gif" | "bmp" | "heic" | "heif" => Some("image"),
+        "mp4" | "m4v" | "webm" | "3gp" | "mov" | "mkv" => Some("video"),
+        "mp3" | "m4a" | "ogg" | "wav" | "aac" | "opus" => Some("audio"),
+        _ => None,
+    }
+}
+
+/// MIME type for safe streaming via `/api/media` (never SVG or HTML).
+pub fn safe_media_mime(path: &Path) -> Option<&'static str> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())?;
+    match ext.as_str() {
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "png" => Some("image/png"),
+        "webp" => Some("image/webp"),
+        "gif" => Some("image/gif"),
+        "bmp" => Some("image/bmp"),
+        "heic" => Some("image/heic"),
+        "heif" => Some("image/heif"),
+        "mp4" | "m4v" => Some("video/mp4"),
+        "webm" => Some("video/webm"),
+        "3gp" => Some("video/3gpp"),
+        "mov" => Some("video/quicktime"),
+        "mkv" => Some("video/x-matroska"),
+        "mp3" => Some("audio/mpeg"),
+        "m4a" => Some("audio/mp4"),
+        "ogg" => Some("audio/ogg"),
+        "opus" => Some("audio/opus"),
+        "wav" => Some("audio/wav"),
+        "aac" => Some("audio/aac"),
+        _ => None,
+    }
+}
+
+/// Returns lowercase extension without dot (e.g. `"mp4"`), or `""` for folders/no extension.
+pub fn file_extension(path: &Path, is_dir: bool) -> String {
+    if is_dir {
+        return String::new();
+    }
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+/// Human-friendly MIME description for the File Inspector.
+pub fn describe_mime(path: &Path, is_dir: bool) -> &'static str {
+    if is_dir {
+        return "inode/directory";
+    }
+    if let Some(mime) = safe_media_mime(path) {
+        return mime;
+    }
+    match file_extension(path, false).as_str() {
+        "pdf" => "application/pdf",
+        "doc" => "application/msword",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls" => "application/vnd.ms-excel",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "ppt" => "application/vnd.ms-powerpoint",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "txt" | "log" => "text/plain",
+        "md" => "text/markdown",
+        "csv" => "text/csv",
+        "json" => "application/json",
+        "xml" => "application/xml",
+        "epub" => "application/epub+zip",
+        "rtf" => "application/rtf",
+        "zip" => "application/zip",
+        "rar" => "application/vnd.rar",
+        "7z" => "application/x-7z-compressed",
+        "tar" => "application/x-tar",
+        "gz" | "tgz" => "application/gzip",
+        "bz2" => "application/x-bzip2",
+        "xz" => "application/x-xz",
+        "zst" => "application/zstd",
+        "apk" | "apkm" | "xapk" => "application/vnd.android.package-archive",
+        "aab" => "application/octet-stream",
+        "iso" => "application/x-iso9660-image",
+        "dmg" => "application/x-apple-diskimage",
+        "exe" => "application/vnd.microsoft.portable-executable",
+        "msi" => "application/x-msi",
+        "deb" => "application/vnd.debian.binary-package",
+        "rpm" => "application/x-rpm",
+        "svg" => "image/svg+xml",
+        "avif" => "image/avif",
+        "dng" | "raw" | "cr2" | "nef" => "image/x-raw",
+        "flac" => "audio/flac",
+        "wma" => "audio/x-ms-wma",
+        "avi" => "video/x-msvideo",
+        "wmv" => "video/x-ms-wmv",
+        "flv" => "video/x-flv",
+        _ => "application/octet-stream",
     }
 }
 

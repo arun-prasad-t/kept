@@ -278,6 +278,34 @@ fn make_demo() -> PathBuf {
     );
     let thumb_when = SystemTime::now() - Duration::from_secs(150 * 24 * 60 * 60 + 3600);
     stamp(&root.join("DCIM/.thumbnails"), thumb_when).expect("sample time");
+
+    // Forgotten Clutter Radar demo samples (WhatsApp Sent, Voice Notes, Screenshots, Downloads, Bursts)
+    let wa_sent = root.join("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video/Sent");
+    let wa_voice = root.join("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Voice Notes");
+    let screenshots = root.join("Pictures/Screenshots");
+    let camera_dir = root.join("DCIM/Camera");
+    fs::create_dir_all(&wa_sent).expect("sample folder");
+    fs::create_dir_all(&wa_voice).expect("sample folder");
+    fs::create_dir_all(&screenshots).expect("sample folder");
+    fs::create_dir_all(&camera_dir).expect("sample folder");
+
+    write_sized(&wa_sent.join("VID-20260712-WA0004.mp4"), 38 * 1024 * 1024, 140);
+    write_sized(&wa_voice.join("PTT-20260510-WA0011.opus"), 2560 * 1024, 180);
+    write_bytes_stamped(&screenshots.join("Screenshot_20260801-142210_GPay.png"), DEMO_PNG, 65);
+    write_bytes_stamped(&screenshots.join("Screenshot_20260715-091022_Amazon.png"), DEMO_PNG, 90);
+    write_sized(&root.join("Downloads/boarding-pass (1).pdf"), 3200 * 1024, 75);
+
+    // 4 rapid burst photos taken 2 seconds apart (largest shot is suggested to keep)
+    let burst_base = SystemTime::now() - Duration::from_secs(40 * 24 * 60 * 60);
+    for (idx, pad) in [(1, 0usize), (2, 1800), (3, 300), (4, 150)] {
+        let path = camera_dir.join(format!("IMG_20260910_18010{idx}.png"));
+        let mut data = DEMO_PNG.to_vec();
+        data.resize(DEMO_PNG.len() + pad, 0);
+        let mut file = File::create(&path).expect("sample burst");
+        file.write_all(&data).expect("sample burst write");
+        file.set_modified(burst_base + Duration::from_secs((idx as u64) * 2))
+            .expect("sample burst time");
+    }
     root
 }
 

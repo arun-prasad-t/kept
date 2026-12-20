@@ -5,12 +5,20 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.media.MediaMetadataRetriever;
+import android.media.MediaScannerConnection;
+import android.media.ThumbnailUtils;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.LruCache;
+import android.util.Size;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -31,33 +39,49 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Starts the Rust engine (libkept.so) and hosts its local-only web UI
- * with edge-to-edge insets, FileProvider actions, Back handling, and Play Billing.
+ * with same-volume .kept-trash, hardware thumbnails, FileProvider actions,
+ * edge-to-edge insets, Back handling, and Play Billing.
  */
 public class MainActivity extends Activity implements BillingManager.Listener {
     private static final int ACCESS_REQUEST = 1;
+    private static final int THUMB_PX = 240;
     private static final Pattern KEPT_URL =
             Pattern.compile("http://127\\.0\\.0\\.1:\\d+");
 
     private final String token = UUID.randomUUID().toString();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final StringBuilder log = new StringBuilder();
+    private final Semaphore thumbPermits = new Semaphore(3);
+    private final LruCache<String, byte[]> thumbCache = new LruCache<String, byte[]>(16 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(String key, byte[] value) {
+            return value.length;
+        }
+    };
 
     private View rootContainer;
     private WebView web;
@@ -121,6 +145,7 @@ public class MainActivity extends Activity implements BillingManager.Listener {
             billing.destroy();
             billing = null;
         }
+        thumbCache.evictAll();
         executor.shutdownNow();
         super.onDestroy();
     }
@@ -171,6 +196,7 @@ public class MainActivity extends Activity implements BillingManager.Listener {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setBackgroundColor(getColor(R.color.background));
         web.addJavascriptInterface(new KeptBridge(), "KeptAndroid");
@@ -183,7 +209,8 @@ public class MainActivity extends Activity implements BillingManager.Listener {
             @Override
             public WebResourceResponse shouldInterceptRequest(
                     WebView view, WebResourceRequest request) {
-                if (!isLoopback(request.getUrl())) {
+                Uri uri = request.getUrl();
+                if (!isLoopback(uri)) {
                     return new WebResourceResponse(
                             "text/plain",
                             "utf-8",
@@ -192,9 +219,148 @@ public class MainActivity extends Activity implements BillingManager.Listener {
                             null,
                             new ByteArrayInputStream(new byte[0]));
                 }
+                if ("/native/thumb".equals(uri.getPath())) {
+                    return serveNativeThumb(uri.getQueryParameter("path"));
+                }
                 return super.shouldInterceptRequest(view, request);
             }
         });
+    }
+
+    private WebResourceResponse serveNativeThumb(String path) {
+        File file = resolveAllowedFile(path);
+        if (file == null) {
+            return notFound();
+        }
+        String cacheKey = file.getAbsolutePath() + ":" + file.lastModified();
+        byte[] bytes = thumbCache.get(cacheKey);
+        if (bytes == null) {
+            if (file.length() == 0L) {
+                return notFound();
+            }
+            boolean acquired = false;
+            try {
+                thumbPermits.acquire();
+                acquired = true;
+                bytes = thumbCache.get(cacheKey);
+                if (bytes == null) {
+                    bytes = decodeThumbnailJpeg(file);
+                    if (bytes != null) {
+                        thumbCache.put(cacheKey, bytes);
+                    }
+                }
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+                return notFound();
+            } finally {
+                if (acquired) {
+                    thumbPermits.release();
+                }
+            }
+        }
+        if (bytes == null) {
+            return notFound();
+        }
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "private, max-age=300");
+        headers.put("X-Content-Type-Options", "nosniff");
+        return new WebResourceResponse(
+                "image/jpeg",
+                null,
+                200,
+                "OK",
+                headers,
+                new ByteArrayInputStream(bytes));
+    }
+
+    private WebResourceResponse notFound() {
+        return new WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                404,
+                "Not Found",
+                null,
+                new ByteArrayInputStream(new byte[0]));
+    }
+
+    private byte[] decodeThumbnailJpeg(File file) {
+        String ext = extensionOf(file);
+        Bitmap bitmap = null;
+        try {
+            if (isVideoExt(ext)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    bitmap = ThumbnailUtils.createVideoThumbnail(
+                            file, new Size(THUMB_PX, THUMB_PX), null);
+                } else {
+                    MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                    try {
+                        retriever.setDataSource(file.getAbsolutePath());
+                        bitmap = retriever.getFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    } finally {
+                        try {
+                            retriever.release();
+                        } catch (IOException | RuntimeException ignored) {}
+                    }
+                    if (bitmap == null) {
+                        @SuppressWarnings("deprecation")
+                        Bitmap legacy = ThumbnailUtils.createVideoThumbnail(
+                                file.getAbsolutePath(), MediaStore.Images.Thumbnails.MINI_KIND);
+                        bitmap = legacy;
+                    }
+                }
+            } else if (isImageExt(ext)) {
+                BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
+                if (opts.outWidth <= 0 || opts.outHeight <= 0) {
+                    return null;
+                }
+                int sample = 1;
+                int maxDim = Math.max(opts.outWidth, opts.outHeight);
+                while (maxDim / sample > THUMB_PX * 2) {
+                    sample *= 2;
+                }
+                opts.inJustDecodeBounds = false;
+                opts.inSampleSize = sample;
+                opts.inPreferredConfig = Bitmap.Config.RGB_565;
+                bitmap = BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
+            } else {
+                return null;
+            }
+            if (bitmap == null) {
+                return null;
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream(8192);
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 76, out);
+            return out.toByteArray();
+        } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
+            return null;
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
+            }
+        }
+    }
+
+    private String extensionOf(File file) {
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        if (dot >= 0 && dot < name.length() - 1) {
+            return name.substring(dot + 1).toLowerCase(Locale.US);
+        }
+        return "";
+    }
+
+    private boolean isVideoExt(String ext) {
+        return "mp4".equals(ext) || "m4v".equals(ext) || "webm".equals(ext)
+                || "3gp".equals(ext) || "mov".equals(ext) || "mkv".equals(ext)
+                || "avi".equals(ext);
+    }
+
+    private boolean isImageExt(String ext) {
+        return "jpg".equals(ext) || "jpeg".equals(ext) || "png".equals(ext)
+                || "webp".equals(ext) || "gif".equals(ext) || "bmp".equals(ext)
+                || "heic".equals(ext) || "heif".equals(ext);
     }
 
     private boolean isLoopback(Uri uri) {
@@ -247,13 +413,33 @@ public class MainActivity extends Activity implements BillingManager.Listener {
             status.setText(R.string.storage_missing);
             return;
         }
-        File trash = new File(appStorage(), "trash");
-        if (!trash.isDirectory() && !trash.mkdirs()) {
+        // Keep Trash on the primary shared storage volume (/storage/emulated/0/.kept-trash)
+        // so Android 11–16 FUSE allows fast atomic renames without Android/data restrictions.
+        File trash = ensureTrashDir(root);
+        if (trash == null) {
             status.setText(R.string.stopped);
             return;
         }
         demoMode = false;
         startEngine(Arrays.asList("--data", trash.getAbsolutePath(), root.getAbsolutePath()));
+    }
+
+    private File ensureTrashDir(File root) {
+        File primary = new File(root, ".kept-trash");
+        if ((primary.isDirectory() || primary.mkdirs()) && primary.canWrite()) {
+            File nomedia = new File(primary, ".nomedia");
+            if (!nomedia.exists()) {
+                try {
+                    nomedia.createNewFile();
+                } catch (IOException ignored) {}
+            }
+            return primary;
+        }
+        File fallback = new File(appStorage(), "trash");
+        if (fallback.isDirectory() || fallback.mkdirs()) {
+            return fallback;
+        }
+        return null;
     }
 
     private File sharedRoot() {
@@ -264,9 +450,6 @@ public class MainActivity extends Activity implements BillingManager.Listener {
         return new File("/storage/emulated/0");
     }
 
-    /**
-     * Trash has to sit on shared storage so moves stay atomic on the same volume.
-     */
     private File appStorage() {
         File external = getExternalFilesDir(null);
         if (external != null) {
@@ -417,10 +600,8 @@ public class MainActivity extends Activity implements BillingManager.Listener {
     }
 
     private String mimeTypeFor(File file) {
-        String name = file.getName();
-        int dot = name.lastIndexOf('.');
-        if (dot >= 0 && dot < name.length() - 1) {
-            String ext = name.substring(dot + 1).toLowerCase(Locale.US);
+        String ext = extensionOf(file);
+        if (!ext.isEmpty()) {
             String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
             if (mime != null && !mime.isEmpty()) {
                 return mime;
@@ -525,6 +706,24 @@ public class MainActivity extends Activity implements BillingManager.Listener {
         @JavascriptInterface
         public void shareFile(String path) {
             runOnUiThread(() -> launchFileIntent(path, true));
+        }
+
+        @JavascriptInterface
+        public void notifyMediaChanged(String pathsJson) {
+            if (pathsJson == null || pathsJson.isEmpty()) {
+                return;
+            }
+            try {
+                JSONArray array = new JSONArray(pathsJson);
+                if (array.length() == 0) {
+                    return;
+                }
+                String[] paths = new String[array.length()];
+                for (int i = 0; i < array.length(); i++) {
+                    paths[i] = array.getString(i);
+                }
+                MediaScannerConnection.scanFile(getApplicationContext(), paths, null, null);
+            } catch (JSONException ignored) {}
         }
 
         @JavascriptInterface

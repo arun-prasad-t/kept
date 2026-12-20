@@ -1,5 +1,6 @@
+use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -11,14 +12,15 @@ use tiny_http::{Header, Request, Response, Server, StatusCode};
 
 use crate::config::{AppConfig, Rules};
 use crate::dupes::{find_duplicates, DuplicateReport};
+use crate::rvi::{assess_entry, build_smart_report, ClutterArchetype, SmartReport};
 use crate::scan::{
     category_page, disk_space, file_name, list_dir_with_sizes, measure, mtime, pile_matches_with,
-    pile_page_with,
+    pile_page_with, Entry,
 };
 use crate::trash::TrashStore;
 use crate::{
-    age_secs, is_safe_preview_image, now_secs, place, reason, scan_path, Category, PileId,
-    PILES,
+    age_secs, describe_mime, file_extension, is_safe_preview_image, media_kind, now_secs, place,
+    reason, safe_media_mime, scan_path, Category, PileId, PILES,
 };
 
 const HTML: &str = include_str!("../assets/index.html");
@@ -26,6 +28,8 @@ const FONT_400: &[u8] = include_bytes!("../assets/fonts/jakarta-400.ttf");
 const FONT_600: &[u8] = include_bytes!("../assets/fonts/jakarta-600.ttf");
 const FONT_700: &[u8] = include_bytes!("../assets/fonts/jakarta-700.ttf");
 const MAX_PREVIEW_BYTES: u64 = 25 * 1024 * 1024;
+const MAX_THUMB_FALLBACK_BYTES: u64 = 15 * 1024 * 1024;
+const RANGE_CHUNK_CAP: u64 = 2 * 1024 * 1024;
 
 struct App {
     root: PathBuf,
@@ -35,6 +39,7 @@ struct App {
     scan_gen: u64,
     scan: Option<crate::Scan>,
     scan_error: Option<String>,
+    smart: Option<SmartReport>,
     dupes_scanning: bool,
     dupes_gen: u64,
     duplicates: Option<DuplicateReport>,
@@ -45,8 +50,6 @@ struct App {
 #[derive(Clone)]
 pub struct Kept {
     app: Arc<Mutex<App>>,
-    /// Set on the phone. Loopback is shared by every app, so the page
-    /// has to prove it belongs to this launch.
     token: Option<String>,
 }
 
@@ -57,7 +60,6 @@ pub struct Running {
 }
 
 impl Running {
-    /// Block until the process is stopped. The listener stays up for the life of the app.
     pub fn block(mut self) {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -71,6 +73,78 @@ impl Drop for Running {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+struct ListQuery {
+    q: String,
+    sort: String,
+    cat: String,
+    ext: String,
+    offset: usize,
+    limit: usize,
+}
+
+impl ListQuery {
+    fn parse(query: &str, default_sort: &str, default_limit: usize) -> Self {
+        let q = query_param(query, "q")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        let sort = query_param(query, "sort")
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| default_sort.to_string());
+        let cat = query_param(query, "cat")
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "all".to_string());
+        let ext = query_param(query, "ext")
+            .map(|s| s.trim().trim_start_matches('.').to_ascii_lowercase())
+            .filter(|s| !s.is_empty() && s != "all")
+            .unwrap_or_default();
+        let offset = query_param(query, "offset")
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(0);
+        let limit = query_param(query, "limit")
+            .and_then(|s| s.parse::<usize>().ok())
+            .unwrap_or(default_limit)
+            .clamp(1, 200);
+        Self {
+            q,
+            sort,
+            cat,
+            ext,
+            offset,
+            limit,
+        }
+    }
+}
+
+fn build_ext_facets<T>(items: &[T], get_ext: impl Fn(&T) -> &str, get_bytes: impl Fn(&T) -> u64) -> Vec<Value> {
+    let mut map: HashMap<String, (usize, u64)> = HashMap::new();
+    for item in items {
+        let ext = get_ext(item);
+        if ext.is_empty() {
+            continue;
+        }
+        let slot = map.entry(ext.to_string()).or_insert((0, 0));
+        slot.0 += 1;
+        slot.1 = slot.1.saturating_add(get_bytes(item));
+    }
+    let mut list: Vec<(String, usize, u64)> = map
+        .into_iter()
+        .map(|(ext, (count, bytes))| (ext, count, bytes))
+        .collect();
+    list.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| b.1.cmp(&a.1)).then_with(|| a.0.cmp(&b.0)));
+    list.truncate(12);
+    list.into_iter()
+        .map(|(ext, count, bytes)| json!({ "ext": ext, "count": count, "bytes": bytes }))
+        .collect()
+}
+
+fn relative_path_str(root: &Path, path: &Path) -> String {
+    match path.strip_prefix(root) {
+        Ok(rel) if !rel.as_os_str().is_empty() => rel.display().to_string(),
+        _ => file_name(path),
     }
 }
 
@@ -91,6 +165,7 @@ impl Kept {
                 scan_gen: 0,
                 scan: None,
                 scan_error: None,
+                smart: None,
                 dupes_scanning: false,
                 dupes_gen: 0,
                 duplicates: None,
@@ -137,12 +212,17 @@ impl Kept {
     }
 
     fn spawn_scan(&self) {
-        let (gen, root, skip) = {
+        let (gen, root, skip, protected) = {
             let mut app = self.app.lock().expect("app");
             app.scan_gen += 1;
             app.scanning = true;
             app.scan_error = None;
-            (app.scan_gen, app.root.clone(), app.trash.dir.clone())
+            (
+                app.scan_gen,
+                app.root.clone(),
+                app.trash.dir.clone(),
+                app.config.protected.clone(),
+            )
         };
         let kept_after = self.clone();
         thread::spawn(move || {
@@ -164,12 +244,21 @@ impl Kept {
                 }
                 match outcome {
                     Ok(scan) => {
+                        let smart = build_smart_report(
+                            &root,
+                            &scan.entries,
+                            &protected,
+                            None,
+                            now_secs(),
+                        );
                         app.scan = Some(scan);
+                        app.smart = Some(smart);
                         app.scan_error = None;
                         true
                     }
                     Err(_) => {
                         app.scan = None;
+                        app.smart = None;
                         app.duplicates = None;
                         app.scan_error = Some("That folder can't be read.".to_string());
                         false
@@ -208,9 +297,32 @@ impl Kept {
             }
             app.dupes_scanning = false;
             if let Ok(report) = report {
+                let smart = build_smart_report(
+                    &root,
+                    &entries,
+                    &app.config.protected,
+                    Some(&report),
+                    now_secs(),
+                );
                 app.duplicates = Some(report);
+                app.smart = Some(smart);
             }
         });
+    }
+
+    fn rebuild_smart_cached(&self) {
+        let mut app = self.app.lock().expect("app");
+        let Some(entries) = app.scan.as_ref().map(|s| s.entries.clone()) else {
+            return;
+        };
+        let smart = build_smart_report(
+            &app.root,
+            &entries,
+            &app.config.protected,
+            app.duplicates.as_ref(),
+            now_secs(),
+        );
+        app.smart = Some(smart);
     }
 }
 
@@ -245,7 +357,15 @@ fn handle(kept: &Kept, mut request: Request) {
     }
     let cookie = expected
         .filter(|value| query_param(&query, "token").is_some_and(|got| tokens_match(&got, value)));
-    let outcome = dispatch(kept, &method, &path, &query, &mut request);
+    let range_header = request
+        .headers()
+        .iter()
+        .find(|h| {
+            let field: &str = h.field.as_str().as_ref();
+            field.eq_ignore_ascii_case("Range")
+        })
+        .map(|h| h.value.as_str().to_string());
+    let outcome = dispatch(kept, &method, &path, &query, range_header.as_deref(), &mut request);
     match outcome {
         Ok(Done::Html) => respond(
             request,
@@ -263,16 +383,64 @@ fn handle(kept: &Kept, mut request: Request) {
             cookie,
             &[("Cache-Control", "public, max-age=3600")],
         ),
-        Ok(Done::Bytes(mime, bytes)) => respond(
+        Ok(Done::Bytes(mime, bytes, cache)) => respond(
             request,
             200,
             mime,
             &bytes,
             cookie,
-            &[
-                ("X-Content-Type-Options", "nosniff"),
-                ("Cache-Control", "private, max-age=60"),
-            ],
+            &[("X-Content-Type-Options", "nosniff"), ("Cache-Control", cache)],
+        ),
+        Ok(Done::MediaPartial(mime, bytes, start, end, total)) => {
+            let content_range = format!("bytes {start}-{end}/{total}");
+            respond(
+                request,
+                206,
+                mime,
+                &bytes,
+                cookie,
+                &[
+                    ("X-Content-Type-Options", "nosniff"),
+                    ("Accept-Ranges", "bytes"),
+                    ("Content-Range", &content_range),
+                    ("Cache-Control", "private, max-age=60"),
+                ],
+            );
+        }
+        Ok(Done::MediaFile(mime, file, total)) => {
+            let mut response = Response::from_file(file)
+                .with_status_code(StatusCode(200))
+                .with_header(header("Content-Type", mime))
+                .with_header(header("Accept-Ranges", "bytes"))
+                .with_header(header("Content-Length", &total.to_string()))
+                .with_header(header("X-Content-Type-Options", "nosniff"))
+                .with_header(header("Cache-Control", "private, max-age=60"));
+            if let Some(token) = cookie {
+                response = response.with_header(header(
+                    "Set-Cookie",
+                    &format!("kept={token}; HttpOnly; SameSite=Strict; Path=/"),
+                ));
+            }
+            let _ = request.respond(response);
+        }
+        Ok(Done::RangeError(total)) => {
+            let content_range = format!("bytes */{total}");
+            respond(
+                request,
+                416,
+                "text/plain; charset=utf-8",
+                b"Range not satisfiable",
+                cookie,
+                &[("Content-Range", &content_range)],
+            );
+        }
+        Ok(Done::NotFound) => respond(
+            request,
+            404,
+            "application/json; charset=utf-8",
+            br#"{"error":"Not found."}"#,
+            cookie,
+            &[("X-Content-Type-Options", "nosniff")],
         ),
         Ok(Done::Json(code, value)) => {
             let bytes = serde_json::to_vec(&value).unwrap_or_else(|_| b"{}".to_vec());
@@ -351,7 +519,11 @@ fn tokens_match(got: &str, expected: &str) -> bool {
 enum Done {
     Html,
     Font(&'static [u8]),
-    Bytes(&'static str, Vec<u8>),
+    Bytes(&'static str, Vec<u8>, &'static str),
+    MediaPartial(&'static str, Vec<u8>, u64, u64, u64),
+    MediaFile(&'static str, File, u64),
+    RangeError(u64),
+    NotFound,
     Json(u16, Value),
 }
 
@@ -360,6 +532,7 @@ fn dispatch(
     method: &str,
     path: &str,
     query: &str,
+    range_header: Option<&str>,
     request: &mut Request,
 ) -> Result<Done, String> {
     match (method, path) {
@@ -368,10 +541,10 @@ fn dispatch(
         ("GET", "/fonts/jakarta-600.ttf") => Ok(Done::Font(FONT_600)),
         ("GET", "/fonts/jakarta-700.ttf") => Ok(Done::Font(FONT_700)),
         ("GET", "/api/status") => Ok(Done::Json(200, status_json(kept))),
+        ("GET", "/api/smart") => Ok(Done::Json(200, smart_json(kept, query))),
         ("GET", "/api/list") => {
             let requested = query_param(query, "path");
-            let sort = query_param(query, "sort").unwrap_or_else(|| "size".to_string());
-            Ok(Done::Json(200, list_json(kept, requested.as_deref(), &sort)?))
+            Ok(Done::Json(200, list_json(kept, requested.as_deref(), query)?))
         }
         ("GET", "/api/inspect") => {
             let target = query_param(query, "path").ok_or_else(|| "Missing path.".to_string())?;
@@ -379,10 +552,23 @@ fn dispatch(
         }
         ("GET", "/api/preview") => {
             let target = query_param(query, "path").ok_or_else(|| "Missing path.".to_string())?;
-            let (mime, bytes) = preview_bytes(kept, &target)?;
-            Ok(Done::Bytes(mime, bytes))
+            let (mime, bytes) = preview_bytes(kept, &target, MAX_PREVIEW_BYTES)?;
+            Ok(Done::Bytes(mime, bytes, "private, max-age=60"))
         }
-        ("GET", "/api/duplicates") => Ok(Done::Json(200, duplicates_json(kept))),
+        ("GET", "/native/thumb") => {
+            let Some(target) = query_param(query, "path") else {
+                return Ok(Done::NotFound);
+            };
+            match preview_bytes(kept, &target, MAX_THUMB_FALLBACK_BYTES) {
+                Ok((mime, bytes)) => Ok(Done::Bytes(mime, bytes, "private, max-age=300")),
+                Err(_) => Ok(Done::NotFound),
+            }
+        }
+        ("GET", "/api/media") => {
+            let target = query_param(query, "path").ok_or_else(|| "Missing path.".to_string())?;
+            serve_media(kept, &target, range_header)
+        }
+        ("GET", "/api/duplicates") => Ok(Done::Json(200, duplicates_json(kept, query))),
         ("POST", "/api/duplicates/scan") => {
             let _ = read_json(request)?;
             kept.spawn_duplicates();
@@ -417,10 +603,11 @@ fn dispatch(
                 .and_then(Value::as_bool)
                 .unwrap_or(true);
             let value = do_protect(kept, target, protect)?;
+            kept.rebuild_smart_cached();
             Ok(Done::Json(200, value))
         }
         ("GET", "/api/export") => Ok(Done::Json(200, export_json(kept))),
-        ("GET", "/api/trash") => Ok(Done::Json(200, trash_json(kept))),
+        ("GET", "/api/trash") => Ok(Done::Json(200, trash_json(kept, query))),
         ("POST", "/api/trash") => {
             let body = read_json(request)?;
             let paths = string_list(&body, "paths")?;
@@ -459,16 +646,233 @@ fn dispatch(
         }
         ("GET", other) if other.starts_with("/api/pile/") => {
             let id = percent_decode(&other["/api/pile/".len()..]);
-            Ok(Done::Json(200, pile_json(kept, &id)?))
+            Ok(Done::Json(200, pile_json(kept, &id, query)?))
         }
         ("GET", other) if other.starts_with("/api/category/") => {
             let id = percent_decode(&other["/api/category/".len()..]);
-            Ok(Done::Json(200, category_json(kept, &id)?))
+            Ok(Done::Json(200, category_json(kept, &id, query)?))
         }
-        _ => Ok(Done::Json(
-            404,
-            json!({ "error": "That page isn't in Kept." }),
-        )),
+        ("GET", other) if other.starts_with("/api/cluster/") => {
+            let id = percent_decode(&other["/api/cluster/".len()..]);
+            Ok(Done::Json(200, cluster_json(kept, &id, query)?))
+        }
+        _ => Ok(Done::NotFound),
+    }
+}
+
+fn parse_byte_range(header: &str, total: u64) -> Option<(u64, u64)> {
+    let spec = header.trim().strip_prefix("bytes=")?;
+    let first = spec.split(',').next()?.trim();
+    let (start_s, end_s) = first.split_once('-')?;
+    if total == 0 {
+        return None;
+    }
+    if start_s.is_empty() {
+        let suffix: u64 = end_s.parse().ok()?;
+        if suffix == 0 {
+            return None;
+        }
+        let start = total.saturating_sub(suffix);
+        return Some((start, total - 1));
+    }
+    let start: u64 = start_s.parse().ok()?;
+    if start >= total {
+        return None;
+    }
+    let end = if end_s.is_empty() {
+        (start.saturating_add(RANGE_CHUNK_CAP - 1)).min(total - 1)
+    } else {
+        end_s.parse::<u64>().ok()?.min(total - 1)
+    };
+    if end < start {
+        return None;
+    }
+    Some((start, end.min(start.saturating_add(RANGE_CHUNK_CAP - 1))))
+}
+
+fn serve_media(kept: &Kept, requested: &str, range_header: Option<&str>) -> Result<Done, String> {
+    let (root, trash_dir) = {
+        let app = kept.app.lock().expect("app");
+        (app.root.clone(), app.trash.dir.clone())
+    };
+    let target = jailed_path(&root, &trash_dir, requested)?;
+    let mime = safe_media_mime(&target)
+        .ok_or_else(|| "Media preview isn't available for this file type.".to_string())?;
+    let meta = fs::metadata(&target).map_err(|_| "That file isn't there.".to_string())?;
+    if !meta.is_file() {
+        return Err("That isn't a file.".into());
+    }
+    let total = meta.len();
+    let mut file = File::open(&target).map_err(|_| "Couldn't open that file.".to_string())?;
+
+    if let Some(range) = range_header {
+        let Some((start, end)) = parse_byte_range(range, total) else {
+            return Ok(Done::RangeError(total));
+        };
+        let len = (end - start + 1) as usize;
+        file.seek(SeekFrom::Start(start))
+            .map_err(|_| "Couldn't seek media.".to_string())?;
+        let mut buf = vec![0u8; len];
+        let mut read = 0usize;
+        while read < len {
+            match file.read(&mut buf[read..]) {
+                Ok(0) => break,
+                Ok(n) => read += n,
+                Err(_) => return Err("Couldn't read media.".to_string()),
+            }
+        }
+        buf.truncate(read);
+        let actual_end = if read > 0 { start + (read as u64) - 1 } else { start };
+        return Ok(Done::MediaPartial(mime, buf, start, actual_end, total));
+    }
+
+    Ok(Done::MediaFile(mime, file, total))
+}
+
+#[derive(Clone)]
+struct ItemRow {
+    path: String,
+    relative_path: String,
+    name: String,
+    place: String,
+    bytes: u64,
+    modified: u64,
+    reason: String,
+    is_dir: bool,
+    category: &'static str,
+    extension: String,
+    previewable: bool,
+    media_kind: Option<&'static str>,
+    protected: bool,
+    rvi_score: Option<u8>,
+    rvi_confidence: Option<&'static str>,
+    rvi_insight: Option<String>,
+    burst_group_id: Option<String>,
+}
+
+impl ItemRow {
+    fn to_json(&self) -> Value {
+        let mut obj = json!({
+            "path": self.path,
+            "relativePath": self.relative_path,
+            "name": self.name,
+            "place": self.place,
+            "bytes": self.bytes,
+            "modified": self.modified,
+            "reason": self.reason,
+            "isDir": self.is_dir,
+            "category": self.category,
+            "extension": self.extension,
+            "previewable": self.previewable,
+            "mediaKind": self.media_kind,
+            "protected": self.protected,
+        });
+        if let Some(s) = self.rvi_score {
+            obj["rviScore"] = json!(s);
+        }
+        if let Some(c) = self.rvi_confidence {
+            obj["rviConfidence"] = json!(c);
+        }
+        if let Some(ins) = &self.rvi_insight {
+            obj["rviInsight"] = json!(ins);
+        }
+        if let Some(bg) = &self.burst_group_id {
+            obj["burstGroupId"] = json!(bg);
+        }
+        obj
+    }
+}
+
+fn filter_sort_paginate_rows(mut rows: Vec<ItemRow>, lq: &ListQuery) -> (Vec<Value>, Vec<Value>, Vec<String>, usize, u64, bool) {
+    // 1. Category facets (computed before cat/ext filter)
+    let mut cat_set: Vec<String> = Vec::new();
+    for r in &rows {
+        if !cat_set.iter().any(|c| c == r.category) {
+            cat_set.push(r.category.to_string());
+        }
+    }
+    // 2. Apply search + category filter
+    if !lq.q.is_empty() {
+        rows.retain(|r| {
+            r.name.to_ascii_lowercase().contains(&lq.q)
+                || r.place.to_ascii_lowercase().contains(&lq.q)
+                || r.relative_path.to_ascii_lowercase().contains(&lq.q)
+                || r.extension.contains(&lq.q)
+        });
+    }
+    if lq.cat != "all" {
+        rows.retain(|r| r.category == lq.cat);
+    }
+    // 3. Extension facets (computed before ext filter)
+    let available_exts = build_ext_facets(&rows, |r| r.extension.as_str(), |r| r.bytes);
+    // 4. Apply extension filter
+    if !lq.ext.is_empty() {
+        rows.retain(|r| r.extension == lq.ext);
+    }
+    // 5. Sort
+    match lq.sort.as_str() {
+        "size_desc" | "size" => rows.sort_by(|a, b| {
+            b.bytes
+                .cmp(&a.bytes)
+                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+        }),
+        "size_asc" => rows.sort_by(|a, b| {
+            a.bytes
+                .cmp(&b.bytes)
+                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+        }),
+        "oldest" => rows.sort_by(|a, b| {
+            a.modified
+                .cmp(&b.modified)
+                .then_with(|| b.bytes.cmp(&a.bytes))
+        }),
+        "newest" => rows.sort_by(|a, b| {
+            b.modified
+                .cmp(&a.modified)
+                .then_with(|| b.bytes.cmp(&a.bytes))
+        }),
+        "name_asc" | "name" => {
+            rows.sort_by(|a, b| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+        }
+        "ext" => rows.sort_by(|a, b| {
+            a.extension
+                .cmp(&b.extension)
+                .then_with(|| b.bytes.cmp(&a.bytes))
+                .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+        }),
+        _ => {} // preserve caller's recommended ordering
+    }
+    let total = rows.len();
+    let total_bytes: u64 = rows.iter().map(|r| r.bytes).sum();
+    let page_vec: Vec<Value> = rows
+        .into_iter()
+        .skip(lq.offset)
+        .take(lq.limit)
+        .map(|r| r.to_json())
+        .collect();
+    let has_more = lq.offset + page_vec.len() < total;
+    (page_vec, available_exts, cat_set, total, total_bytes, has_more)
+}
+
+fn smart_item_to_row(root: &Path, item: &crate::rvi::SmartItem) -> ItemRow {
+    ItemRow {
+        path: item.path.display().to_string(),
+        relative_path: relative_path_str(root, &item.path),
+        name: item.name.clone(),
+        place: item.place.clone(),
+        bytes: item.bytes,
+        modified: item.modified,
+        reason: item.reason.clone(),
+        is_dir: item.is_dir,
+        category: item.category,
+        extension: item.extension.clone(),
+        previewable: item.previewable,
+        media_kind: item.media_kind,
+        protected: false,
+        rvi_score: Some(item.rvi_score),
+        rvi_confidence: Some(item.rvi_confidence),
+        rvi_insight: Some(item.rvi_insight.clone()),
+        burst_group_id: item.burst_group_id.clone(),
     }
 }
 
@@ -511,6 +915,11 @@ fn status_json(kept: &Kept) -> Value {
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
+    let (smart_safe_bytes, smart_safe_count, smart_cluster_count) = app
+        .smart
+        .as_ref()
+        .map(|s| (s.safe_bytes, s.safe_count, s.clusters.len()))
+        .unwrap_or((0, 0, 0));
     json!({
         "version": env!("CARGO_PKG_VERSION"),
         "root": app.root.display().to_string(),
@@ -532,12 +941,119 @@ fn status_json(kept: &Kept) -> Value {
         "dupesScanning": app.dupes_scanning,
         "dupesWastedBytes": app.duplicates.as_ref().map(|d| d.total_wasted_bytes).unwrap_or(0),
         "dupesGroupCount": app.duplicates.as_ref().map(|d| d.total_groups).unwrap_or(0),
+        "smartSafeBytes": smart_safe_bytes,
+        "smartSafeCount": smart_safe_count,
+        "smartClusterCount": smart_cluster_count,
         "piles": piles,
         "categories": categories,
     })
 }
 
-fn pile_json(kept: &Kept, id: &str) -> Result<Value, String> {
+fn smart_json(kept: &Kept, query: &str) -> Value {
+    let lq = ListQuery::parse(query, "recommended", 60);
+    let app = kept.app.lock().expect("app");
+    let Some(report) = app.smart.as_ref() else {
+        return json!({
+            "safeBytes": 0,
+            "safeCount": 0,
+            "clusters": [],
+            "items": [],
+            "availableExts": [],
+            "availableCats": [],
+            "offset": lq.offset,
+            "limit": lq.limit,
+            "total": 0,
+            "totalBytes": 0,
+            "hasMore": false,
+        });
+    };
+    let clusters: Vec<Value> = report
+        .clusters
+        .iter()
+        .map(|c| {
+            json!({
+                "id": c.id,
+                "title": c.title,
+                "subtitle": c.subtitle,
+                "count": c.count,
+                "bytes": c.bytes,
+                "avgScore": c.avg_score,
+                "samplePaths": c.items.iter().filter(|i| i.media_kind.is_some()).take(3).map(|i| i.path.display().to_string()).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let rows: Vec<ItemRow> = report
+        .items
+        .iter()
+        .map(|i| smart_item_to_row(&app.root, i))
+        .collect();
+    let (items, exts, cats, total, total_bytes, has_more) = filter_sort_paginate_rows(rows, &lq);
+    json!({
+        "safeBytes": report.safe_bytes,
+        "safeCount": report.safe_count,
+        "clusters": clusters,
+        "items": items,
+        "availableExts": exts,
+        "availableCats": cats,
+        "offset": lq.offset,
+        "limit": lq.limit,
+        "total": total,
+        "totalBytes": total_bytes,
+        "hasMore": has_more,
+    })
+}
+
+fn cluster_json(kept: &Kept, id: &str, query: &str) -> Result<Value, String> {
+    let lq = ListQuery::parse(query, "recommended", 60);
+    let app = kept.app.lock().expect("app");
+    let (title, subtitle) = ClutterArchetype::radar_meta(id);
+    let Some(cluster) = app
+        .smart
+        .as_ref()
+        .and_then(|r| r.clusters.iter().find(|c| c.id == id))
+    else {
+        return Ok(json!({
+            "id": id,
+            "title": title,
+            "subtitle": subtitle,
+            "count": 0,
+            "bytes": 0,
+            "items": [],
+            "availableExts": [],
+            "availableCats": [],
+            "offset": lq.offset,
+            "limit": lq.limit,
+            "total": 0,
+            "totalBytes": 0,
+            "hasMore": false,
+        }));
+    };
+    let rows: Vec<ItemRow> = cluster
+        .items
+        .iter()
+        .map(|i| smart_item_to_row(&app.root, i))
+        .collect();
+    let (items, exts, cats, total, total_bytes, has_more) = filter_sort_paginate_rows(rows, &lq);
+    Ok(json!({
+        "id": cluster.id,
+        "title": cluster.title,
+        "subtitle": cluster.subtitle,
+        "count": cluster.count,
+        "bytes": cluster.bytes,
+        "avgScore": cluster.avg_score,
+        "items": items,
+        "availableExts": exts,
+        "availableCats": cats,
+        "offset": lq.offset,
+        "limit": lq.limit,
+        "total": total,
+        "totalBytes": total_bytes,
+        "hasMore": has_more,
+    }))
+}
+
+fn pile_json(kept: &Kept, id: &str, query: &str) -> Result<Value, String> {
+    let lq = ListQuery::parse(query, "recommended", 60);
     let pile = PileId::parse(id).ok_or_else(|| "Unknown cleanup rule.".to_string())?;
     let app = kept.app.lock().expect("app");
     let rules = &app.config.rules;
@@ -550,90 +1066,128 @@ fn pile_json(kept: &Kept, id: &str) -> Result<Value, String> {
             "order": pile.order(),
             "rulesCustom": rules.is_custom(),
             "total": 0,
+            "totalBytes": 0,
             "shown": 0,
             "bytes": 0,
             "files": [],
+            "availableExts": [],
+            "availableCats": [],
+            "offset": lq.offset,
+            "limit": lq.limit,
+            "hasMore": false,
         }));
     };
     let page = pile_page_with(scan, pile, now_secs(), rules, protected);
-    let files = page
+    let rows: Vec<ItemRow> = page
         .rows
         .iter()
-        .map(|row| {
-            json!({
-                "path": row.path.display().to_string(),
-                "name": row.name,
-                "place": row.place,
-                "bytes": row.bytes,
-                "modified": row.modified,
-                "reason": row.reason,
-                "isDir": row.is_dir,
-                "category": row.category,
-                "previewable": row.previewable,
-                "protected": false,
-            })
+        .map(|row| ItemRow {
+            path: row.path.display().to_string(),
+            relative_path: relative_path_str(&app.root, &row.path),
+            name: row.name.clone(),
+            place: row.place.clone(),
+            bytes: row.bytes,
+            modified: row.modified,
+            reason: row.reason.clone(),
+            is_dir: row.is_dir,
+            category: row.category,
+            extension: file_extension(&row.path, row.is_dir),
+            previewable: row.previewable,
+            media_kind: if row.is_dir { None } else { media_kind(&row.path) },
+            protected: false,
+            rvi_score: None,
+            rvi_confidence: None,
+            rvi_insight: None,
+            burst_group_id: None,
         })
-        .collect::<Vec<_>>();
+        .collect();
+    let (files, exts, cats, total, total_bytes, has_more) = filter_sort_paginate_rows(rows, &lq);
     Ok(json!({
         "id": pile.as_str(),
         "title": pile.title(),
         "rule": pile.rule_with(rules),
         "order": pile.order(),
         "rulesCustom": rules.is_custom(),
-        "total": page.total,
-        "shown": page.shown,
+        "total": total,
+        "totalBytes": total_bytes,
+        "shown": files.len(),
         "bytes": page.bytes,
         "files": files,
+        "availableExts": exts,
+        "availableCats": cats,
+        "offset": lq.offset,
+        "limit": lq.limit,
+        "hasMore": has_more,
     }))
 }
 
-fn category_json(kept: &Kept, id: &str) -> Result<Value, String> {
+fn category_json(kept: &Kept, id: &str, query: &str) -> Result<Value, String> {
+    let lq = ListQuery::parse(query, "size_desc", 60);
     let cat = Category::parse(id).ok_or_else(|| "Unknown category.".to_string())?;
     let app = kept.app.lock().expect("app");
     let Some(scan) = app.scan.as_ref() else {
         return Ok(json!({
             "id": cat.as_str(),
             "title": cat.label(),
-            "rule": "256 KB or larger, largest first",
+            "rule": "Items largest first",
             "order": "largest first",
             "total": 0,
+            "totalBytes": 0,
             "shown": 0,
             "bytes": 0,
             "files": [],
+            "availableExts": [],
+            "availableCats": [],
+            "offset": lq.offset,
+            "limit": lq.limit,
+            "hasMore": false,
         }));
     };
     let page = category_page(scan, cat, now_secs(), &app.config.protected);
-    let files = page
+    let rows: Vec<ItemRow> = page
         .rows
         .iter()
-        .map(|row| {
-            json!({
-                "path": row.path.display().to_string(),
-                "name": row.name,
-                "place": row.place,
-                "bytes": row.bytes,
-                "modified": row.modified,
-                "reason": row.reason,
-                "isDir": row.is_dir,
-                "category": row.category,
-                "previewable": row.previewable,
-                "protected": false,
-            })
+        .map(|row| ItemRow {
+            path: row.path.display().to_string(),
+            relative_path: relative_path_str(&app.root, &row.path),
+            name: row.name.clone(),
+            place: row.place.clone(),
+            bytes: row.bytes,
+            modified: row.modified,
+            reason: row.reason.clone(),
+            is_dir: row.is_dir,
+            category: row.category,
+            extension: file_extension(&row.path, row.is_dir),
+            previewable: row.previewable,
+            media_kind: if row.is_dir { None } else { media_kind(&row.path) },
+            protected: false,
+            rvi_score: None,
+            rvi_confidence: None,
+            rvi_insight: None,
+            burst_group_id: None,
         })
-        .collect::<Vec<_>>();
+        .collect();
+    let (files, exts, cats, total, total_bytes, has_more) = filter_sort_paginate_rows(rows, &lq);
     Ok(json!({
         "id": cat.as_str(),
         "title": cat.label(),
-        "rule": "Items 256 KB or larger, largest first",
+        "rule": "Items largest first",
         "order": "largest first",
-        "total": page.total,
-        "shown": page.shown,
+        "total": total,
+        "totalBytes": total_bytes,
+        "shown": files.len(),
         "bytes": page.bytes,
         "files": files,
+        "availableExts": exts,
+        "availableCats": cats,
+        "offset": lq.offset,
+        "limit": lq.limit,
+        "hasMore": has_more,
     }))
 }
 
-fn list_json(kept: &Kept, requested: Option<&str>, sort: &str) -> Result<Value, String> {
+fn list_json(kept: &Kept, requested: Option<&str>, query: &str) -> Result<Value, String> {
+    let lq = ListQuery::parse(query, "size_desc", 80);
     let (root, dir_sizes, protected) = {
         let app = kept.app.lock().expect("app");
         (
@@ -646,27 +1200,41 @@ fn list_json(kept: &Kept, requested: Option<&str>, sort: &str) -> Result<Value, 
         Some(value) if !value.is_empty() => PathBuf::from(value),
         _ => root.clone(),
     };
-    let listing = list_dir_with_sizes(&root, &path, dir_sizes.as_ref(), sort)?;
+    let listing = list_dir_with_sizes(&root, &path, dir_sizes.as_ref(), "size")?;
     let dir_total: u64 = listing.entries.iter().map(|e| e.bytes).sum();
     let max_bytes: u64 = listing.entries.iter().map(|e| e.bytes).max().unwrap_or(0);
-    let entries = listing
+    let rows: Vec<ItemRow> = listing
         .entries
         .iter()
-        .map(|entry| {
-            let is_prot = crate::is_path_protected(&entry.path, &protected);
-            json!({
-                "path": entry.path.display().to_string(),
-                "name": entry.name,
-                "bytes": entry.bytes,
-                "modified": entry.modified,
-                "reason": entry.reason,
-                "isDir": entry.is_dir,
-                "category": entry.category.as_str(),
-                "previewable": entry.previewable,
-                "protected": is_prot,
-            })
+        .map(|entry| ItemRow {
+            path: entry.path.display().to_string(),
+            relative_path: relative_path_str(&root, &entry.path),
+            name: entry.name.clone(),
+            place: if entry.is_dir {
+                "Folder".to_string()
+            } else {
+                String::new()
+            },
+            bytes: entry.bytes,
+            modified: entry.modified,
+            reason: entry.reason.clone(),
+            is_dir: entry.is_dir,
+            category: entry.category.as_str(),
+            extension: file_extension(&entry.path, entry.is_dir),
+            previewable: entry.previewable,
+            media_kind: if entry.is_dir {
+                None
+            } else {
+                media_kind(&entry.path)
+            },
+            protected: crate::is_path_protected(&entry.path, &protected),
+            rvi_score: None,
+            rvi_confidence: None,
+            rvi_insight: None,
+            burst_group_id: None,
         })
-        .collect::<Vec<_>>();
+        .collect();
+    let (entries, exts, _cats, total, _total_bytes, has_more) = filter_sort_paginate_rows(rows, &lq);
     let crumbs = listing
         .crumbs
         .iter()
@@ -674,11 +1242,16 @@ fn list_json(kept: &Kept, requested: Option<&str>, sort: &str) -> Result<Value, 
         .collect::<Vec<_>>();
     Ok(json!({
         "path": listing.path.display().to_string(),
-        "sort": sort,
+        "sort": lq.sort,
         "dirTotalBytes": dir_total,
         "maxBytes": max_bytes,
         "truncated": listing.truncated,
         "entries": entries,
+        "availableExts": exts,
+        "offset": lq.offset,
+        "limit": lq.limit,
+        "total": total,
+        "hasMore": has_more,
         "crumbs": crumbs,
     }))
 }
@@ -707,18 +1280,31 @@ fn jailed_path(root: &Path, trash_dir: &Path, requested: &str) -> Result<PathBuf
 }
 
 fn inspect_json(kept: &Kept, requested: &str) -> Result<Value, String> {
-    let (root, trash_dir, rules, protected, cached_size) = {
+    let (root, trash_dir, rules, protected, cached_size, is_dupe_extra, dup_count) = {
         let app = kept.app.lock().expect("app");
         let cached = app
             .scan
             .as_ref()
             .and_then(|s| s.dir_sizes.get(Path::new(requested)).copied());
+        let mut dupe_extra = false;
+        let mut other_copies = 0usize;
+        if let Some(d) = app.duplicates.as_ref() {
+            for g in &d.groups {
+                if let Some(idx) = g.files.iter().position(|f| f.path == Path::new(requested)) {
+                    dupe_extra = idx > 0;
+                    other_copies = g.files.len().saturating_sub(1);
+                    break;
+                }
+            }
+        }
         (
             app.root.clone(),
             app.trash.dir.clone(),
             app.config.rules.clone(),
             app.config.protected.clone(),
             cached,
+            dupe_extra,
+            other_copies,
         )
     };
     let target = jailed_path(&root, &trash_dir, requested)?;
@@ -732,32 +1318,81 @@ fn inspect_json(kept: &Kept, requested: &str) -> Result<Value, String> {
         meta.len()
     };
     let modified = mtime(&meta);
-    let age = age_secs(modified, now_secs());
+    let now = now_secs();
+    let age = age_secs(modified, now);
     let category = Category::from_path(&target, is_dir);
-    let previewable = !is_dir && is_safe_preview_image(&target).is_some() && bytes <= MAX_PREVIEW_BYTES;
+    let ext_raw = file_extension(&target, is_dir);
+    let ext_label = if is_dir {
+        "Folder".to_string()
+    } else if ext_raw.is_empty() {
+        "None".to_string()
+    } else {
+        ext_raw.to_ascii_uppercase()
+    };
+    let name = file_name(&target);
+    let previewable =
+        !is_dir && is_safe_preview_image(&target).is_some() && bytes <= MAX_PREVIEW_BYTES;
+    let kind = if is_dir { None } else { media_kind(&target) };
     let is_prot = crate::is_path_protected(&target, &protected);
     let matched_piles: Vec<&str> = PILES
         .iter()
         .filter(|pile| pile.matches_with(bytes, age, &rules))
         .map(|pile| pile.title())
         .collect();
+    let parent_path = target
+        .parent()
+        .filter(|p| p.starts_with(&root))
+        .unwrap_or(&root)
+        .display()
+        .to_string();
+    let child_count = if is_dir {
+        fs::read_dir(&target).ok().map(|rd| rd.take(5000).count())
+    } else {
+        None
+    };
+    let entry = Entry {
+        path: target.clone(),
+        bytes,
+        modified,
+        is_dir,
+        category,
+    };
+    let rvi = assess_entry(&entry, now, is_dupe_extra);
     Ok(json!({
-        "name": file_name(&target),
+        "name": name,
         "path": target.display().to_string(),
+        "fullPath": target.display().to_string(),
+        "relativePath": relative_path_str(&root, &target),
+        "parentPath": parent_path,
         "place": place(&root, &target),
         "bytes": bytes,
+        "bytesExact": bytes,
         "modified": modified,
         "reason": reason(age, is_dir),
         "isDir": is_dir,
+        "isHidden": name.starts_with('.'),
+        "childCount": child_count,
+        "duplicateCount": dup_count,
         "category": category.as_str(),
         "categoryLabel": category.label(),
+        "extension": ext_label,
+        "extRaw": ext_raw,
+        "mimeType": describe_mime(&target, is_dir),
         "previewable": previewable,
+        "mediaKind": kind,
         "protected": is_prot,
         "matchedPiles": matched_piles,
+        "rviScore": rvi.score,
+        "rviConfidence": rvi.confidence,
+        "rviInsight": rvi.insight,
     }))
 }
 
-fn preview_bytes(kept: &Kept, requested: &str) -> Result<(&'static str, Vec<u8>), String> {
+fn preview_bytes(
+    kept: &Kept,
+    requested: &str,
+    max_bytes: u64,
+) -> Result<(&'static str, Vec<u8>), String> {
     let (root, trash_dir) = {
         let app = kept.app.lock().expect("app");
         (app.root.clone(), app.trash.dir.clone())
@@ -769,7 +1404,7 @@ fn preview_bytes(kept: &Kept, requested: &str) -> Result<(&'static str, Vec<u8>)
     if !meta.is_file() {
         return Err("That isn't a file.".into());
     }
-    if meta.len() > MAX_PREVIEW_BYTES {
+    if meta.len() > max_bytes {
         return Err("That image is too large to preview.".into());
     }
     let mut file = File::open(&target).map_err(|_| "Couldn't open that image.".to_string())?;
@@ -779,7 +1414,8 @@ fn preview_bytes(kept: &Kept, requested: &str) -> Result<(&'static str, Vec<u8>)
     Ok((mime, buf))
 }
 
-fn duplicates_json(kept: &Kept) -> Value {
+fn duplicates_json(kept: &Kept, query: &str) -> Value {
+    let lq = ListQuery::parse(query, "wasted_desc", 25);
     let app = kept.app.lock().expect("app");
     let Some(report) = app.duplicates.as_ref() else {
         return json!({
@@ -789,11 +1425,68 @@ fn duplicates_json(kept: &Kept) -> Value {
             "totalWastedBytes": 0,
             "elapsedMs": 0,
             "groups": [],
+            "availableExts": [],
+            "offset": lq.offset,
+            "limit": lq.limit,
+            "total": 0,
+            "hasMore": false,
         });
     };
-    let groups = report
-        .groups
-        .iter()
+    let mut groups: Vec<&crate::dupes::DuplicateGroup> = report.groups.iter().collect();
+    if !lq.q.is_empty() {
+        groups.retain(|g| {
+            g.files.iter().any(|f| {
+                f.name.to_ascii_lowercase().contains(&lq.q)
+                    || f.place.to_ascii_lowercase().contains(&lq.q)
+                    || file_extension(&f.path, false).contains(&lq.q)
+            })
+        });
+    }
+    let available_exts = build_ext_facets(
+        &groups,
+        |g| {
+            g.files
+                .first()
+                .and_then(|f| f.path.extension())
+                .and_then(|e| e.to_str())
+                .unwrap_or("")
+        },
+        |g| g.wasted_bytes,
+    );
+    if !lq.ext.is_empty() {
+        groups.retain(|g| {
+            g.files
+                .first()
+                .map(|f| file_extension(&f.path, false) == lq.ext)
+                .unwrap_or(false)
+        });
+    }
+    match lq.sort.as_str() {
+        "size_desc" => groups.sort_by(|a, b| b.bytes.cmp(&a.bytes)),
+        "size_asc" => groups.sort_by(|a, b| a.bytes.cmp(&b.bytes)),
+        "count_desc" => groups.sort_by(|a, b| b.files.len().cmp(&a.files.len()).then_with(|| b.wasted_bytes.cmp(&a.wasted_bytes))),
+        "oldest" => groups.sort_by(|a, b| {
+            let am = a.files.first().map(|f| f.modified).unwrap_or(0);
+            let bm = b.files.first().map(|f| f.modified).unwrap_or(0);
+            am.cmp(&bm)
+        }),
+        "name_asc" => groups.sort_by(|a, b| {
+            let an = a.files.first().map(|f| f.name.to_ascii_lowercase()).unwrap_or_default();
+            let bn = b.files.first().map(|f| f.name.to_ascii_lowercase()).unwrap_or_default();
+            an.cmp(&bn)
+        }),
+        "ext" => groups.sort_by(|a, b| {
+            let ae = a.files.first().map(|f| file_extension(&f.path, false)).unwrap_or_default();
+            let be = b.files.first().map(|f| file_extension(&f.path, false)).unwrap_or_default();
+            ae.cmp(&be).then_with(|| b.wasted_bytes.cmp(&a.wasted_bytes))
+        }),
+        _ => groups.sort_by(|a, b| b.wasted_bytes.cmp(&a.wasted_bytes)),
+    }
+    let total = groups.len();
+    let page_groups = groups
+        .into_iter()
+        .skip(lq.offset)
+        .take(lq.limit)
         .map(|g| {
             let files = g
                 .files
@@ -801,13 +1494,16 @@ fn duplicates_json(kept: &Kept) -> Value {
                 .map(|f| {
                     json!({
                         "path": f.path.display().to_string(),
+                        "relativePath": relative_path_str(&app.root, &f.path),
                         "name": f.name,
                         "place": f.place,
                         "bytes": f.bytes,
                         "modified": f.modified,
                         "reason": f.reason,
                         "category": f.category,
+                        "extension": file_extension(&f.path, false),
                         "previewable": f.previewable,
+                        "mediaKind": media_kind(&f.path),
                     })
                 })
                 .collect::<Vec<_>>();
@@ -819,13 +1515,19 @@ fn duplicates_json(kept: &Kept) -> Value {
             })
         })
         .collect::<Vec<_>>();
+    let has_more = lq.offset + page_groups.len() < total;
     json!({
         "scanning": app.dupes_scanning,
         "totalGroups": report.total_groups,
         "totalExtraFiles": report.total_extra_files,
         "totalWastedBytes": report.total_wasted_bytes,
         "elapsedMs": report.elapsed_ms,
-        "groups": groups,
+        "groups": page_groups,
+        "availableExts": available_exts,
+        "offset": lq.offset,
+        "limit": lq.limit,
+        "total": total,
+        "hasMore": has_more,
     })
 }
 
@@ -906,7 +1608,8 @@ fn do_protect(kept: &Kept, requested: &str, protect: bool) -> Result<Value, Stri
 
 fn export_json(kept: &Kept) -> Value {
     let status = status_json(kept);
-    let dupes = duplicates_json(kept);
+    let dupes = duplicates_json(kept, "limit=200");
+    let smart = smart_json(kept, "limit=200");
     json!({
         "app": "Kept",
         "version": env!("CARGO_PKG_VERSION"),
@@ -920,6 +1623,11 @@ fn export_json(kept: &Kept) -> Value {
         "reclaimedCount": status["reclaimedCount"],
         "piles": status["piles"],
         "categories": status["categories"],
+        "smartSummary": {
+            "safeBytes": smart["safeBytes"],
+            "safeCount": smart["safeCount"],
+            "clusters": smart["clusters"],
+        },
         "duplicatesSummary": {
             "groups": dupes["totalGroups"],
             "extraFiles": dupes["totalExtraFiles"],
@@ -928,24 +1636,75 @@ fn export_json(kept: &Kept) -> Value {
     })
 }
 
-fn trash_json(kept: &Kept) -> Value {
+fn trash_json(kept: &Kept, query: &str) -> Value {
+    let lq = ListQuery::parse(query, "newest", 80);
     let app = kept.app.lock().expect("app");
     let root = app.root.clone();
-    let items = app
+    let mut rows: Vec<(String, String, String, String, String, u64, u64, bool)> = app
         .trash
         .items()
         .iter()
         .map(|item| {
+            (
+                item.id.clone(),
+                item.name.clone(),
+                place(&root, &item.original),
+                item.original.display().to_string(),
+                file_extension(&item.original, item.is_dir),
+                item.bytes,
+                item.trashed_at,
+                item.is_dir,
+            )
+        })
+        .collect();
+    if !lq.q.is_empty() {
+        rows.retain(|(_, name, place_s, orig, ext, _, _, _)| {
+            name.to_ascii_lowercase().contains(&lq.q)
+                || place_s.to_ascii_lowercase().contains(&lq.q)
+                || orig.to_ascii_lowercase().contains(&lq.q)
+                || ext.contains(&lq.q)
+        });
+    }
+    let available_exts = build_ext_facets(&rows, |r| r.4.as_str(), |r| r.5);
+    if !lq.ext.is_empty() {
+        rows.retain(|r| r.4 == lq.ext);
+    }
+    match lq.sort.as_str() {
+        "oldest" => rows.sort_by(|a, b| a.6.cmp(&b.6)),
+        "size_desc" => rows.sort_by(|a, b| b.5.cmp(&a.5)),
+        "size_asc" => rows.sort_by(|a, b| a.5.cmp(&b.5)),
+        "name_asc" => rows.sort_by(|a, b| a.1.to_ascii_lowercase().cmp(&b.1.to_ascii_lowercase())),
+        "ext" => rows.sort_by(|a, b| a.4.cmp(&b.4).then_with(|| b.5.cmp(&a.5))),
+        _ => rows.sort_by(|a, b| b.6.cmp(&a.6)), // newest trashed first
+    }
+    let total = rows.len();
+    let items: Vec<Value> = rows
+        .into_iter()
+        .skip(lq.offset)
+        .take(lq.limit)
+        .map(|(id, name, place_s, orig, ext, bytes, trashed_at, is_dir)| {
             json!({
-                "id": item.id,
-                "name": item.name,
-                "place": crate::place(&root, &item.original),
-                "bytes": item.bytes,
-                "isDir": item.is_dir,
+                "id": id,
+                "name": name,
+                "place": place_s,
+                "originalPath": orig,
+                "extension": ext,
+                "bytes": bytes,
+                "trashedAt": trashed_at,
+                "isDir": is_dir,
             })
         })
-        .collect::<Vec<_>>();
-    json!({ "items": items, "bytes": app.trash.bytes() })
+        .collect();
+    let has_more = lq.offset + items.len() < total;
+    json!({
+        "items": items,
+        "bytes": app.trash.bytes(),
+        "availableExts": available_exts,
+        "offset": lq.offset,
+        "limit": lq.limit,
+        "total": total,
+        "hasMore": has_more,
+    })
 }
 
 fn do_trash(kept: &Kept, paths: &[String]) -> Value {
@@ -961,6 +1720,9 @@ fn do_trash(kept: &Kept, paths: &[String]) -> Value {
         if let Some(dupes) = app.duplicates.as_mut() {
             dupes.remove_paths(&moved_paths);
         }
+        if let Some(smart) = app.smart.as_mut() {
+            smart.remove_paths(&moved_paths);
+        }
         if let Some(disk) = disk_space(&root) {
             app.disk_total = Some(disk.total);
             app.disk_avail = Some(disk.avail);
@@ -970,6 +1732,7 @@ fn do_trash(kept: &Kept, paths: &[String]) -> Value {
         "moved": batch.moved.iter().map(|item| json!({
             "id": item.id,
             "name": item.name,
+            "path": item.original.display().to_string(),
             "bytes": item.bytes,
         })).collect::<Vec<_>>(),
         "errors": batch.errors,
@@ -977,7 +1740,7 @@ fn do_trash(kept: &Kept, paths: &[String]) -> Value {
 }
 
 fn do_restore(kept: &Kept, ids: &[String]) -> Value {
-    let (restored_ids, errors, should_rescan) = {
+    let (restored_ids, restored_paths, errors, should_rescan) = {
         let mut app = kept.app.lock().expect("app");
         let root = app.root.clone();
         let batch = app.trash.restore(ids);
@@ -994,6 +1757,11 @@ fn do_restore(kept: &Kept, ids: &[String]) -> Value {
                 .iter()
                 .map(|item| item.id.clone())
                 .collect::<Vec<_>>(),
+            batch
+                .moved
+                .iter()
+                .map(|item| item.original.display().to_string())
+                .collect::<Vec<_>>(),
             batch.errors,
             any,
         )
@@ -1003,6 +1771,7 @@ fn do_restore(kept: &Kept, ids: &[String]) -> Value {
     }
     json!({
         "restored": restored_ids,
+        "restoredPaths": restored_paths,
         "errors": errors,
     })
 }
@@ -1047,6 +1816,7 @@ fn set_root(kept: &Kept, path: &str) -> Result<(), String> {
         let mut app = kept.app.lock().expect("app");
         app.root = path;
         app.scan = None;
+        app.smart = None;
         app.duplicates = None;
         app.scan_error = None;
     }
@@ -1186,6 +1956,8 @@ mod tests {
         let root = test_dir("http");
         let data = test_dir("http-data");
         touch(&root.join("holiday-clip.mp4"), 80 * 1024 * 1024, 200);
+        touch(&root.join("Downloads/alpha.pdf"), 8 * 1024 * 1024, 200);
+        touch(&root.join("Downloads/zeta.apk"), 12 * 1024 * 1024, 45);
         std::fs::create_dir(root.join("Camera")).unwrap();
         std::fs::write(root.join("Camera/IMG_001.jpg"), b"img").unwrap();
         let kept = Kept::new(root.clone(), data.clone());
@@ -1201,15 +1973,24 @@ mod tests {
             assert!(started.elapsed() < Duration::from_secs(8), "scan hung");
             thread::sleep(Duration::from_millis(30));
         };
-        assert!(status["fileCount"].as_u64().unwrap() >= 2);
+        assert!(status["fileCount"].as_u64().unwrap() >= 4);
         assert!(status["categories"].as_array().unwrap().len() == 8);
-        let heavy = status["piles"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|pile| pile["id"] == "heavy")
-            .unwrap();
-        assert!(heavy["count"].as_u64().unwrap() >= 1);
+        assert!(status["smartSafeCount"].as_u64().unwrap() >= 2);
+
+        // Pagination & sorting on /api/smart
+        let (code, body) = req(running.port, "GET", "/api/smart?limit=1&offset=0&sort=size_asc", None);
+        assert_eq!(code, 200, "{body}");
+        let smart_p1: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(smart_p1["items"].as_array().unwrap().len(), 1);
+        assert_eq!(smart_p1["hasMore"], true);
+        assert!(smart_p1["availableExts"].as_array().unwrap().len() >= 2);
+
+        // Extension filter on /api/smart
+        let (code, body) = req(running.port, "GET", "/api/smart?ext=pdf", None);
+        assert_eq!(code, 200, "{body}");
+        let smart_pdf: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(smart_pdf["total"], 1);
+        assert_eq!(smart_pdf["items"][0]["extension"], "pdf");
 
         let (code, body) = req(running.port, "GET", "/", None);
         assert_eq!(code, 200);
@@ -1225,13 +2006,15 @@ mod tests {
             .find(|file| file["name"] == "holiday-clip.mp4")
             .unwrap();
         assert!(clip["reason"].as_str().unwrap().contains("last changed"));
+        assert_eq!(clip["mediaKind"], "video");
+        assert_eq!(clip["extension"], "mp4");
         let clip_path = clip["path"].as_str().unwrap().to_string();
 
         let (code, body) = req(
             running.port,
             "GET",
             &format!(
-                "/api/list?path={}&sort=size",
+                "/api/list?path={}&sort=size_desc",
                 urlencoding_min(&root.join("Camera").display().to_string())
             ),
             None,
@@ -1239,7 +2022,7 @@ mod tests {
         assert_eq!(code, 200, "{body}");
         assert!(body.contains("IMG_001.jpg"));
 
-        // Inspect works and preview rejects SVG/outside paths
+        // Inspect returns rich extension, MIME, exact bytes, relative/full/parent paths
         let (code, body) = req(
             running.port,
             "GET",
@@ -1249,6 +2032,11 @@ mod tests {
         assert_eq!(code, 200, "{body}");
         let info: Value = serde_json::from_str(&body).unwrap();
         assert_eq!(info["category"], "video");
+        assert_eq!(info["extension"], "MP4");
+        assert_eq!(info["mimeType"], "video/mp4");
+        assert_eq!(info["bytesExact"], 80 * 1024 * 1024u64);
+        assert!(info["fullPath"].as_str().unwrap().ends_with("holiday-clip.mp4"));
+        assert!(info["parentPath"].is_string());
 
         let payload = serde_json::to_vec(&json!({ "paths": [clip_path] })).unwrap();
         let (code, body) = req(running.port, "POST", "/api/trash", Some(&payload));
@@ -1278,6 +2066,7 @@ mod tests {
         let (code, body) = req(running.port, "GET", "/api/export", None);
         assert_eq!(code, 200, "{body}");
         assert!(body.contains("duplicatesSummary"));
+        assert!(body.contains("smartSummary"));
 
         // Protect & unprotect work
         let payload = serde_json::to_vec(&json!({ "path": clip_path, "protected": true })).unwrap();
@@ -1286,6 +2075,28 @@ mod tests {
         let payload = serde_json::to_vec(&json!({ "paths": [clip_path] })).unwrap();
         let (_, body) = req(running.port, "POST", "/api/trash", Some(&payload));
         assert!(body.contains("protected"));
+
+        drop(running);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn media_endpoint_supports_http_206_range_and_416() {
+        let root = test_dir("range-root");
+        let data = test_dir("range-data");
+        let video = root.join("clip.mp4");
+        std::fs::write(&video, b"0123456789ABCDEF").unwrap();
+        let kept = Kept::new(root.clone(), data.clone());
+        let running = kept.serve_on("127.0.0.1:0").unwrap();
+        let url = format!("/api/media?path={}", urlencoding_min(&video.display().to_string()));
+        let (code, headers, body) = exchange(running.port, "GET", &url, None, "Range: bytes=2-7\r\n");
+        assert_eq!(code, 206, "{headers}");
+        assert_eq!(body, "234567");
+        assert!(headers.to_ascii_lowercase().contains("content-range: bytes 2-7/16"));
+
+        let (code, _, _) = exchange(running.port, "GET", &url, None, "Range: bytes=99-120\r\n");
+        assert_eq!(code, 416);
 
         drop(running);
         let _ = std::fs::remove_dir_all(&root);

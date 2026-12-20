@@ -42,6 +42,7 @@ impl TrashStore {
             items: Vec::new(),
             next: 0,
         };
+        store.ensure_nomedia();
         store.load();
         store
     }
@@ -120,6 +121,15 @@ impl TrashStore {
         self.delete_items(&wanted)
     }
 
+    fn ensure_nomedia(&self) {
+        if self.dir.is_dir() {
+            let marker = self.dir.join(".nomedia");
+            if !marker.exists() {
+                let _ = File::create(marker);
+            }
+        }
+    }
+
     fn trash_one(
         &mut self,
         root: &Path,
@@ -142,14 +152,12 @@ impl TrashStore {
         let id = format!("t{}-{}", unix_secs(), self.next);
         let stored_dir = self.dir.join("items").join(&id);
         fs::create_dir_all(&stored_dir)
-            .map_err(|_| format!("Couldn't make room in Trash for {name}."))?;
+            .map_err(|error| format!("Couldn't make room in Trash for {name} ({error})."))?;
+        self.ensure_nomedia();
         let stored = stored_dir.join(&name);
-        if let Err(error) = fs::rename(&path, &stored) {
+        if let Err(error) = move_entry(&path, &stored, is_dir) {
             let _ = fs::remove_dir_all(&stored_dir);
-            if crosses_devices(&error) {
-                return Err(format!("Couldn't move {name}. It may be on another drive."));
-            }
-            return Err(format!("Couldn't move {name}."));
+            return Err(format!("Couldn't move {name} ({error})."));
         }
         let item = TrashItem {
             id,
@@ -163,7 +171,7 @@ impl TrashStore {
         self.items.push(item.clone());
         if let Err(error) = self.save() {
             let saved = self.items.pop().expect("just pushed");
-            let _ = fs::rename(&saved.stored, &saved.original);
+            let _ = move_entry(&saved.stored, &saved.original, saved.is_dir);
             let _ = fs::remove_dir(saved.stored.parent().unwrap_or(&self.dir));
             return Err(format!(
                 "Couldn't record {0} in Trash ({error}).",
@@ -189,10 +197,10 @@ impl TrashStore {
             .ok_or_else(|| format!("The original folder for {} is gone.", item.name))?;
         if !parent.exists() {
             fs::create_dir_all(parent)
-                .map_err(|_| format!("Couldn't recreate folder for {}.", item.name))?;
+                .map_err(|error| format!("Couldn't recreate folder for {} ({error}).", item.name))?;
         }
-        fs::rename(&item.stored, &item.original)
-            .map_err(|_| format!("Couldn't put {} back.", item.name))?;
+        move_entry(&item.stored, &item.original, item.is_dir)
+            .map_err(|error| format!("Couldn't put {} back ({error}).", item.name))?;
         if let Some(dir) = item.stored.parent() {
             let _ = fs::remove_dir(dir);
         }
@@ -220,7 +228,7 @@ impl TrashStore {
                     removed += 1;
                     freed_bytes = freed_bytes.saturating_add(item.bytes);
                 }
-                Err(_) => errors.push(format!("Couldn't delete {}.", item.name)),
+                Err(error) => errors.push(format!("Couldn't delete {} ({error}).", item.name)),
             }
         }
         let _ = self.save();
@@ -289,6 +297,7 @@ impl TrashStore {
     fn save(&mut self) -> io::Result<()> {
         self.heal();
         fs::create_dir_all(&self.dir)?;
+        self.ensure_nomedia();
         let body = serde_json::to_vec_pretty(&Journal {
             items: self.items.clone(),
         })
@@ -306,16 +315,98 @@ impl TrashStore {
     }
 }
 
+/// Fast atomic rename first; falls back to verified copy-then-remove when
+/// Android 11–16 FUSE or cross-volume boundaries reject `rename(2)`.
+pub(crate) fn move_entry(src: &Path, dst: &Path, is_dir: bool) -> io::Result<()> {
+    match fs::rename(src, dst) {
+        Ok(()) => Ok(()),
+        Err(error) if should_fallback_copy(&error) => copy_and_remove(src, dst, is_dir),
+        Err(error) => Err(error),
+    }
+}
+
+fn should_fallback_copy(error: &io::Error) -> bool {
+    if matches!(
+        error.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::CrossesDevices
+    ) {
+        return true;
+    }
+    // EXDEV=18, EPERM=1, EACCES=13 on Unix/Android FUSE
+    matches!(error.raw_os_error(), Some(18) | Some(1) | Some(13))
+}
+
+fn copy_and_remove(src: &Path, dst: &Path, is_dir: bool) -> io::Result<()> {
+    if is_dir {
+        let result = copy_dir_verified(src, dst);
+        if let Err(error) = result {
+            let _ = fs::remove_dir_all(dst);
+            return Err(error);
+        }
+        fs::remove_dir_all(src)
+    } else {
+        let result = copy_file_verified(src, dst);
+        if let Err(error) = result {
+            let _ = fs::remove_file(dst);
+            return Err(error);
+        }
+        fs::remove_file(src)
+    }
+}
+
+fn copy_file_verified(src: &Path, dst: &Path) -> io::Result<u64> {
+    let meta = fs::symlink_metadata(src)?;
+    if meta.file_type().is_symlink() {
+        #[cfg(unix)]
+        {
+            let target = fs::read_link(src)?;
+            std::os::unix::fs::symlink(target, dst)?;
+            return Ok(0);
+        }
+        #[cfg(not(unix))]
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "symlink copy unsupported",
+            ));
+        }
+    }
+    let expected = meta.len();
+    let copied = fs::copy(src, dst)?;
+    if let Ok(file) = File::open(dst) {
+        let _ = file.sync_all();
+    }
+    let actual = fs::metadata(dst)?.len();
+    if copied != expected || actual != expected {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "copied file size mismatch",
+        ));
+    }
+    Ok(actual)
+}
+
+fn copy_dir_verified(src: &Path, dst: &Path) -> io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let child_src = entry.path();
+        let child_dst = dst.join(entry.file_name());
+        let file_type = entry.file_type()?;
+        if file_type.is_dir() {
+            copy_dir_verified(&child_src, &child_dst)?;
+        } else {
+            copy_file_verified(&child_src, &child_dst)?;
+        }
+    }
+    Ok(())
+}
+
 fn unix_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
-}
-
-fn crosses_devices(error: &io::Error) -> bool {
-    // EXDEV is 18 on Unix; EEXIST/other rename errors can be 17.
-    matches!(error.raw_os_error(), Some(18) | Some(17))
 }
 
 #[cfg(test)]
@@ -324,12 +415,13 @@ mod tests {
     use crate::test_dir;
 
     #[test]
-    fn trash_and_restore_round_trip() {
+    fn trash_and_restore_round_trip_with_nomedia() {
         let root = test_dir("trash-root");
         let data = test_dir("trash-data");
         fs::create_dir_all(root.join("sub")).unwrap();
         fs::write(root.join("sub/notes.txt"), b"hello").unwrap();
         let mut store = TrashStore::open(data.clone());
+        assert!(data.join(".nomedia").exists());
         let batch = store.trash_paths(&root, &[root.join("sub/notes.txt").display().to_string()]);
         assert!(batch.errors.is_empty(), "{:?}", batch.errors);
         assert!(!root.join("sub/notes.txt").exists());
@@ -343,6 +435,26 @@ mod tests {
         assert!(store.items().is_empty());
         let _ = fs::remove_dir_all(&root);
         let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn copy_and_remove_fallback_works_for_file_and_dir() {
+        let root = test_dir("trash-copy");
+        let file_src = root.join("video.mp4");
+        let file_dst = root.join("video-moved.mp4");
+        fs::write(&file_src, b"0123456789abcdef").unwrap();
+        copy_and_remove(&file_src, &file_dst, false).unwrap();
+        assert!(!file_src.exists());
+        assert_eq!(fs::read(&file_dst).unwrap(), b"0123456789abcdef");
+
+        let dir_src = root.join("bundle");
+        let dir_dst = root.join("bundle-moved");
+        fs::create_dir_all(dir_src.join("nested")).unwrap();
+        fs::write(dir_src.join("nested/a.bin"), b"payload").unwrap();
+        copy_and_remove(&dir_src, &dir_dst, true).unwrap();
+        assert!(!dir_src.exists());
+        assert_eq!(fs::read(dir_dst.join("nested/a.bin")).unwrap(), b"payload");
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
